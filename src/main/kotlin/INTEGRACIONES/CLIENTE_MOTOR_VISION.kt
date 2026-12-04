@@ -53,7 +53,8 @@ import kotlin.time.Duration.Companion.seconds
 const val CODIGO_MOTOR_NO_DISPONIBLE = "MOTOR_NO_DISPONIBLE"
 
 private const val INTENTOS_MOTOR = 2 // la llamada y 1 reintento
-private const val TIEMPO_CONEXION_MOTOR_MS = 1_000L
+private const val TIEMPO_CONEXION_MOTOR_MS = 2_000L
+private val ESPERAS_SALUD_MS = listOf(0L, 250L, 500L) // 3 intentos de salud; la espera precede a cada reintento
 private const val VIGENCIA_ESTADO_MS = 15_000L
 private const val CODIGO_INTERNO_POLITICA = "motor_no_disponible"
 private const val CABECERA_WOL_TOKEN = "X-Wol-Token"
@@ -244,17 +245,28 @@ class ClienteMotorVision(
         if (!refrescando.compareAndSet(false, true)) return
         alcance.launch {
             try {
-                val respuesta = http.get(urlSalud)
-                val salud = JSON_CLIENTE_MOTOR.decodeFromString<SaludMotor>(respuesta.bodyAsText()).modeloDivlara
-                registrarEstado(
-                    EstadoModeloDivlara(
-                        version = salud.version,
-                        estado = if (salud.cargado) EstadoCargaModeloDivlara.CARGADO else EstadoCargaModeloDivlara.NO_DISPONIBLE,
-                        cargado = salud.cargado,
-                        error = salud.error
-                    )
-                )
-            } catch (e: Exception) {
+                // Un GET transitorio (ruta fría por SOCKS) no debe tumbar /health: solo falla si fallan todos los intentos.
+                var ultimoError: Exception? = null
+                for ((n, espera) in ESPERAS_SALUD_MS.withIndex()) {
+                    if (n > 0) delay(espera)
+                    try {
+                        val respuesta = http.get(urlSalud)
+                        val salud = JSON_CLIENTE_MOTOR.decodeFromString<SaludMotor>(respuesta.bodyAsText()).modeloDivlara
+                        registrarEstado(
+                            EstadoModeloDivlara(
+                                version = salud.version,
+                                estado = if (salud.cargado) EstadoCargaModeloDivlara.CARGADO else EstadoCargaModeloDivlara.NO_DISPONIBLE,
+                                cargado = salud.cargado,
+                                error = salud.error
+                            )
+                        )
+                        return@launch
+                    } catch (e: Exception) {
+                        if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                        ultimoError = e
+                    }
+                }
+                log.warn("Salud del motor falló tras {} intentos ({})", ESPERAS_SALUD_MS.size, ultimoError?.javaClass?.simpleName) // sin URL
                 registrarEstado(EstadoModeloDivlara(VERSION_MODELO_DIVLARA, EstadoCargaModeloDivlara.ERROR, false, error = CODIGO_MOTOR_NO_DISPONIBLE))
             } finally {
                 refrescando.set(false)

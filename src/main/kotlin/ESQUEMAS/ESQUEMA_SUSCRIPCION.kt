@@ -56,6 +56,20 @@ data class RespuestaCodigoCreado(
     @SerialName("license_type") val tipoLicencia: String
 )
 
+/** Lo que el panel necesita para pintar cada código del listado (E2). */
+@Serializable
+data class RespuestaCodigoListado(
+    @SerialName("code") val codigo: String,
+    @SerialName("label") val etiqueta: String? = null,
+    /** Epoch millis. */
+    @SerialName("created_at") val creacion: Long,
+    /** ISO-8601 o null si es permanente. */
+    @SerialName("expires_at") val expiracion: String?,
+    @SerialName("max_uses") val maxUsos: Int,
+    @SerialName("uses") val usosRealizados: Int,
+    @SerialName("active") val activo: Boolean
+)
+
 @Serializable
 data class RespuestaCompraVerificada(
     val status: String

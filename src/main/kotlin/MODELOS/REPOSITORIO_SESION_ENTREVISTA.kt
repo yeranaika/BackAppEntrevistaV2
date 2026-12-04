@@ -345,6 +345,9 @@ interface RepositorioMetricaVideo {
 
     /** Promedios de la sesión calculados en la BD (una entrevista puede tener miles de filas). null si no hay métricas. */
     suspend fun resumir(sesionId: UUID): ResumenMetricasVideo?
+
+    /** Las ventanas crudas de la sesión ordenadas por tiempo (para el informe corporal detallado). */
+    suspend fun listarVentanas(sesionId: UUID): List<MetricaVideo>
 }
 
 data class ResumenMetricasVideo(
@@ -383,6 +386,18 @@ class RepositorioMetricaVideoExposed : RepositorioMetricaVideo {
             this[TablaMetricaVideo.versionModelo] = metrica.versionModelo
         }
         nuevas.size
+    }
+
+    override suspend fun listarVentanas(sesionId: UUID): List<MetricaVideo> = transaccion {
+        TablaMetricaVideo.selectAll()
+            .where { TablaMetricaVideo.sesionId eq sesionId }
+            .orderBy(TablaMetricaVideo.timestampMs)
+            .map {
+                MetricaVideo(
+                    it[TablaMetricaVideo.timestampMs], it[TablaMetricaVideo.contactoVisual], it[TablaMetricaVideo.postura],
+                    it[TablaMetricaVideo.confianza], it[TablaMetricaVideo.gestos], it[TablaMetricaVideo.versionModelo]
+                )
+            }
     }
 
     override suspend fun resumir(sesionId: UUID): ResumenMetricasVideo? = transaccion {

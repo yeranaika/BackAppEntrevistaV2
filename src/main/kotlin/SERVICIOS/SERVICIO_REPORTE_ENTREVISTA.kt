@@ -233,8 +233,10 @@ class ServicioReporteEntrevista(
         val evaluador = if (reservaIa != null) evaluadorIa!! else evaluadorGratis
         val video = metricas.resumir(sesion.id)
         val corporal = video?.let { puntajeCorporal(it) }
+        // Sin ventanas de video no hay informe corporal (null); las señales alimentan juntas al informe y a la IA evaluadora.
+        val detalleCorporal = calcularDetalleCorporal(metricas.listarVentanas(sesion.id))
         val inicioEvaluacion = System.nanoTime()
-        val evaluacion = evaluador.evaluar(ContextoEvaluacionEntrevista(sesion.cargoObjetivo, sesion.nivel, abiertas.map { aEvaluar(it) }, corporal))
+        val evaluacion = evaluador.evaluar(ContextoEvaluacionEntrevista(sesion.cargoObjetivo, sesion.nivel, abiertas.map { aEvaluar(it) }, corporal, detalleCorporal))
         log.info("Evaluación de la entrevista {}: {} respuestas abiertas, modo {}, {} ms", sesion.id, abiertas.size, evaluacion.modo.valorBd, milisDesde(inicioEvaluacion))
         val porPregunta = evaluacion.evaluaciones.associateBy { it.preguntaSesionId }
 
@@ -263,6 +265,8 @@ class ServicioReporteEntrevista(
             recomendaciones = recomendaciones,
             resumen = evaluacion.resumen ?: resumenFreemium(sesion, global(tecnico, blando, corporal), detalles, conceptosPorRepasar(evaluacion)),
             planEstudio = evaluacion.planEstudio,
+            detalleCorporal = detalleCorporal,
+            planEstudioDetallado = planEstudioDetallado(sesion.cargoObjetivo, sesion.nivel, detalles, detalleCorporal),
             modo = evaluacion.modo,
             uso = evaluacion.uso,
             detalles = detalles,

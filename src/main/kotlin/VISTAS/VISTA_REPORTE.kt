@@ -41,6 +41,8 @@ fun SesionEntrevista.aReporte(reporte: ReporteEntrevista?): RespuestaReporteEntr
         recomendaciones = reporte?.recomendaciones.orEmpty().map { RespuestaRecomendacionSkill(it.skillId, it.nombre, it.puntaje, it.nivelRequerido, it.prioridad) },
         resumen = reporte?.resumen,
         planEstudio = reporte?.planEstudio.orEmpty(),
+        detalleCorporal = reporte?.detalleCorporal?.takeIf { listo },
+        planEstudioDetallado = reporte?.planEstudioDetallado.orEmpty(),
         modoEvaluacion = reporte?.modo?.valorBd?.takeIf { listo },
         // El código interno del error queda en la BD; al usuario solo un mensaje claro.
         error = MENSAJE_ERROR_REPORTE.takeIf { estado == EstadoReporte.ERROR },

@@ -15,6 +15,7 @@ private const val TAMANO_POOL_BD_POR_DEFECTO = 10
 private const val REGISTROS_POR_IP_POR_DEFECTO = 30
 private const val RECUPERACIONES_POR_IP_POR_DEFECTO = 5
 private const val GENERACIONES_IA_POR_IP_POR_DEFECTO = 30
+private const val CANJES_POR_IP_POR_DEFECTO = 10
 private const val MOTOR_ENDPOINT_POR_DEFECTO = "http://localhost:8094/predict"
 private const val MOTOR_TIEMPO_MAXIMO_MS_POR_DEFECTO = 3_000L
 private const val HOST_JSEARCH_POR_DEFECTO = "jsearch.p.rapidapi.com"
@@ -97,7 +98,9 @@ data class ConfiguracionLimites(
     /** Generaciones de preguntas con IA por IP en cada ventana (anti-ráfaga; el gasto lo frena el tope mensual, D23). */
     val generacionesIaPorIp: Int = GENERACIONES_IA_POR_IP_POR_DEFECTO,
     /** Parecido (0 a 1) desde el cual una pregunta generada con IA se descarta por repetir otra; 0 lo apaga (D37). */
-    val umbralSimilitudPreguntas: Double = SERVICIOS.UMBRAL_SIMILITUD_PREGUNTAS_POR_DEFECTO
+    val umbralSimilitudPreguntas: Double = SERVICIOS.UMBRAL_SIMILITUD_PREGUNTAS_POR_DEFECTO,
+    /** Intentos de canje de código de suscripción por IP en cada ventana (E3): frena el adivinamiento. */
+    val canjesPorIp: Int = CANJES_POR_IP_POR_DEFECTO
 ) {
     init {
         cabeceraIpCliente?.let {
@@ -281,6 +284,7 @@ private fun cargarConfiguracion(entorno: ApplicationEnvironment): ConfiguracionG
             recuperacionesPorIp = lector.entero("LIMITE_RECUPERACIONES_POR_IP", RECUPERACIONES_POR_IP_POR_DEFECTO),
             cabeceraIpCliente = lector.opcional("CABECERA_IP_CLIENTE")?.trim()?.takeIf { it.isNotEmpty() },
             generacionesIaPorIp = lector.entero("LIMITE_GENERACIONES_IA_POR_IP", GENERACIONES_IA_POR_IP_POR_DEFECTO).coerceAtLeast(1),
+            canjesPorIp = lector.entero("LIMITE_CANJES_POR_IP", CANJES_POR_IP_POR_DEFECTO).coerceAtLeast(1),
             umbralSimilitudPreguntas = (lector.opcional("UMBRAL_SIMILITUD_PREGUNTAS")?.toDoubleOrNull()
                 ?: SERVICIOS.UMBRAL_SIMILITUD_PREGUNTAS_POR_DEFECTO).coerceIn(0.0, 1.0)
         ),

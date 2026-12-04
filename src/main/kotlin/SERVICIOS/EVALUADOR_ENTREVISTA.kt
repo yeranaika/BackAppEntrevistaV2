@@ -8,6 +8,7 @@ import INTEGRACIONES.RespuestaProveedorIa
 import INTEGRACIONES.SolicitudProveedorIa
 import INTEGRACIONES.costoLlmUsd
 import MODELOS.CategoriaHabilidad
+import MODELOS.DetalleCorporalDto
 import MODELOS.FeedbackGenerico
 import MODELOS.ModoEvaluacion
 import MODELOS.NivelExperiencia
@@ -51,7 +52,9 @@ data class ContextoEvaluacionEntrevista(
     val nivel: NivelExperiencia,
     val respuestas: List<RespuestaAbiertaAEvaluar>,
     /** Puntaje 0-100 de lenguaje corporal de la entrevista (null si no hubo video medible). Solo contexto. */
-    val senalCorporal: Double? = null
+    val senalCorporal: Double? = null,
+    /** Señales agregadas del modelo de visión: porcentajes, gestos con cantidad y duración y observaciones. */
+    val detalleCorporal: DetalleCorporalDto? = null
 )
 
 /** Puntaje 0-100 de una respuesta abierta y qué mejorar. */
@@ -191,6 +194,37 @@ class EvaluadorEntrevistaIa(
             put("cargo", contexto.cargo)
             put("nivel", contexto.nivel.valorBd)
             contexto.senalCorporal?.let { put("senal_corporal_0_100", it.roundToInt()) }
+            contexto.detalleCorporal?.let { d ->
+                put("detalle_corporal", buildJsonObject {
+                    put("tiempo_analizado_s", d.duracionAnalizadaSeg)
+                    d.rostroVisiblePct?.let { put("rostro_en_cuadro_pct", it) }
+                    d.contactoVisualPromedio?.let { put("contacto_visual_pct", it) }
+                    d.posturaPromedio?.let { put("postura_0_100", it) }
+                    d.gesticulacionPromedio?.let { put("gesticulacion_0_100", it) }
+                    d.desviosMirada?.let { e ->
+                        put("desvios_mirada", buildJsonObject {
+                            put("cantidad", e.cantidad)
+                            put("tiempo_total_s", e.tiempoTotalSeg)
+                        })
+                    }
+                    d.toquesCara?.let { e ->
+                        put("toques_cara", buildJsonObject {
+                            put("cantidad", e.cantidad)
+                            put("tiempo_total_s", e.tiempoTotalSeg)
+                        })
+                    }
+                    d.brazosCruzados?.let { e ->
+                        put("brazos_cruzados", buildJsonObject {
+                            put("cantidad", e.cantidad)
+                            put("tiempo_total_s", e.tiempoTotalSeg)
+                            e.porcentajeTiempo?.let { p -> put("pct_del_tiempo", p) }
+                        })
+                    }
+                    if (d.observaciones.isNotEmpty()) {
+                        put("observaciones", buildJsonArray { d.observaciones.forEach { add(JsonPrimitive(it)) } })
+                    }
+                })
+            }
             put("respuestas", buildJsonArray {
                 contexto.respuestas.forEach { r ->
                     add(buildJsonObject {
@@ -269,6 +303,11 @@ class EvaluadorEntrevistaIa(
             cuenta como el concepto), "feedback_por_nivel" (qué se espera de una respuesta correcta, media o mala),
             "puntaje_freemium" (puntaje automático por palabras clave: contrástalo, no lo copies) y, si viene,
             "senal_corporal_0_100" (lenguaje corporal de toda la entrevista; solo contexto, no lo evalúes tú).
+            Si viene "detalle_corporal" son las señales del modelo de visión: tiempo_analizado_s, porcentajes de rostro en
+            cuadro, contacto visual, postura y gesticulación, gestos con cantidad y duración (desvios_mirada, toques_cara,
+            brazos_cruzados) y observaciones. Úsalo para que "fortalezas", "areas_mejora" y "resumen" mencionen hallazgos
+            corporales CONCRETOS cuando los haya (un gesto recurrente, contacto visual bajo, postura abierta); si todos los
+            valores están en 0 o tiempo_analizado_s es mínimo, no menciones nada corporal. No inventes datos.
             REGLA ANTI-GENÉRICO: prohibido el consejo genérico sin anclar (como "mejora tu comunicación" o "sé más claro").
             Cada mejora y cada observación debe nombrar un concepto o un tramo real de la respuesta del candidato.
             "observacion": una o dos frases concretas, en segunda persona, sobre esa respuesta.

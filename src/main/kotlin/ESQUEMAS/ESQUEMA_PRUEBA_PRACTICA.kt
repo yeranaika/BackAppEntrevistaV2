@@ -16,7 +16,9 @@ data class SolicitudCrearPruebaPractica(
     val tipoPrueba: String? = null,
     val cantidadPR: Int? = null,
     val cantidadNV: Int? = null,
-    val cantidadBL: Int? = null
+    val cantidadBL: Int? = null,
+    /** Total de preguntas que pide la app (PREGUNTAS_POR_TEST); si viene, manda sobre la suma de PR+NV+BL. */
+    val cantidadPreguntas: Int? = null
 )
 
 @Serializable

@@ -148,6 +148,8 @@ class RepositorioReporteExposed : RepositorioReporte {
                 it[recomendaciones] = resultado.recomendaciones
                 it[resumen] = resultado.resumen
                 it[planEstudio] = resultado.planEstudio
+                it[detalleCorporal] = resultado.detalleCorporal
+                it[planEstudioDetallado] = resultado.planEstudioDetallado
                 it[estado] = EstadoReporte.LISTO.valorBd
                 it[errorDetalle] = null
                 it[modoEvaluacion] = resultado.modo.valorBd
@@ -390,6 +392,8 @@ class RepositorioReporteExposed : RepositorioReporte {
             recomendaciones = this[TablaReporteEntrevista.recomendaciones],
             resumen = this[TablaReporteEntrevista.resumen],
             planEstudio = this[TablaReporteEntrevista.planEstudio],
+            detalleCorporal = this[TablaReporteEntrevista.detalleCorporal],
+            planEstudioDetallado = this[TablaReporteEntrevista.planEstudioDetallado],
             errorDetalle = this[TablaReporteEntrevista.errorDetalle],
             modo = ModoEvaluacion.desdeBd(this[TablaReporteEntrevista.modoEvaluacion]),
             uso = modelo?.let {

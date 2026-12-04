@@ -3,6 +3,7 @@ package SERVICIOS
 import ERRORES.ErrorValidacion
 import ESQUEMAS.SolicitudCrearCodigo
 import INTEGRACIONES.VerificadorCompraGoogle
+import MODELOS.CodigoAdmin
 import MODELOS.CodigoSuscripcion
 import MODELOS.ESTADO_SUSCRIPCION_ACTIVA
 import MODELOS.NuevoCodigo
@@ -24,7 +25,7 @@ import java.util.UUID
 
 private val TIPOS_LICENCIA = setOf("PROM", "INST", "GOOG")
 private const val CARACTERES_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-private const val LARGO_PARTE_ALEATORIA = 8
+private const val LARGO_PARTE_ALEATORIA = 12
 private const val LARGO_MAXIMO_ETIQUETA = 80
 
 /**
@@ -132,6 +133,9 @@ class ServicioSuscripcion(
             )
         )
     }
+
+    /** Listado completo para el panel admin (E2 del plan). */
+    suspend fun listarCodigos(): List<CodigoAdmin> = repositorio.listarCodigos()
 
     private fun esPremium(suscripcion: Suscripcion) =
         suscripcion.estado == ESTADO_SUSCRIPCION_ACTIVA &&

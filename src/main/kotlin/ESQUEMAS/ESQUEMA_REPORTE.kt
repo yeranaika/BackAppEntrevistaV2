@@ -68,6 +68,10 @@ data class RespuestaReporteEntrevista(
     val resumen: String? = null,
     /** 3-5 pasos de estudio (solo IA; vacío en freemium). */
     @SerialName("plan_estudio") val planEstudio: List<String> = emptyList(),
+    /** Informe corporal detallado; null si no hubo métricas de video. */
+    val detalleCorporal: MODELOS.DetalleCorporalDto? = null,
+    /** 6-8 pasos de estudio con detalle y recursos. */
+    val planEstudioDetallado: List<MODELOS.PasoPlanDto> = emptyList(),
     /** freemium | ia */
     val modoEvaluacion: String? = null,
     /** Mensaje para el usuario si el reporte terminó con error. */

@@ -23,12 +23,16 @@ val LIMITE_RECUPERACION = RateLimitName("recuperacion")
 /** Generar preguntas con IA (admin): cada solicitud puede costar una llamada al LLM (anti-ráfaga; el gasto, D23). */
 val LIMITE_GENERACION_IA = RateLimitName("generacion_ia")
 
+/** Canje de código de suscripción (E3): frena el adivinamiento de códigos desde una misma IP. */
+val LIMITE_CANJE = RateLimitName("canje")
+
 /** Prefijo de los contadores en Redis: limite:<nombre>:<ip>. Nunca debe coincidir con otro (ver Redis.md). */
 const val PREFIJO_LIMITE_IP = "limite:"
 
 private val VENTANA_REGISTRO = 10.minutes
 private val VENTANA_RECUPERACION = 15.minutes
 private val VENTANA_GENERACION_IA = 60.minutes
+private val VENTANA_CANJE = 1.minutes
 private val log = LoggerFactory.getLogger("LimiteSolicitudes")
 
 /** Como mucho un aviso por minuto cuando el límite cae a memoria por falta de Redis. */
@@ -62,12 +66,13 @@ fun Application.configurarLimiteSolicitudes(limites: ConfiguracionLimites, cache
         limitePorIp(LIMITE_REGISTRO, "registro", limites.registrosPorIp, VENTANA_REGISTRO, cache, aviso)
         limitePorIp(LIMITE_RECUPERACION, "recuperacion", limites.recuperacionesPorIp, VENTANA_RECUPERACION, cache, aviso)
         limitePorIp(LIMITE_GENERACION_IA, "generacion_ia", limites.generacionesIaPorIp, VENTANA_GENERACION_IA, cache, aviso)
+        limitePorIp(LIMITE_CANJE, "canje", limites.canjesPorIp, VENTANA_CANJE, cache, aviso)
     }
     log.info(
-        "Límite por IP: registro {} cada {}, recuperación {} cada {}, generación con IA {} cada {}; IP desde {}; " +
+        "Límite por IP: registro {} cada {}, recuperación {} cada {}, generación con IA {} cada {}, canje {} cada {}; IP desde {}; " +
             "contador compartido en la caché ({}*)",
         limites.registrosPorIp, VENTANA_REGISTRO, limites.recuperacionesPorIp, VENTANA_RECUPERACION,
-        limites.generacionesIaPorIp, VENTANA_GENERACION_IA,
+        limites.generacionesIaPorIp, VENTANA_GENERACION_IA, limites.canjesPorIp, VENTANA_CANJE,
         limites.cabeceraIpCliente?.let { "la cabecera $it" } ?: "la conexión", PREFIJO_LIMITE_IP
     )
 }
