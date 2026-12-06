@@ -153,6 +153,7 @@ class RepositorioReporteExposed : RepositorioReporte {
                 it[estado] = EstadoReporte.LISTO.valorBd
                 it[errorDetalle] = null
                 it[modoEvaluacion] = resultado.modo.valorBd
+                it[motivoEvaluacion] = resultado.motivoEvaluacion
                 it[modeloLlm] = resultado.uso?.modelo
                 it[tokensEntrada] = resultado.uso?.tokensEntrada
                 it[tokensSalida] = resultado.uso?.tokensSalida
@@ -396,6 +397,7 @@ class RepositorioReporteExposed : RepositorioReporte {
             planEstudioDetallado = this[TablaReporteEntrevista.planEstudioDetallado],
             errorDetalle = this[TablaReporteEntrevista.errorDetalle],
             modo = ModoEvaluacion.desdeBd(this[TablaReporteEntrevista.modoEvaluacion]),
+            motivoEvaluacion = this[TablaReporteEntrevista.motivoEvaluacion],
             uso = modelo?.let {
                 UsoLlm(it, this[TablaReporteEntrevista.tokensEntrada], this[TablaReporteEntrevista.tokensSalida], this[TablaReporteEntrevista.costoUsd]?.toDouble() ?: 0.0)
             },

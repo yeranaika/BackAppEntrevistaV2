@@ -3,9 +3,17 @@ package PRUEBAS
 import MODELOS.DetalleCorporalDto
 import MODELOS.DetalleSkillReporte
 import MODELOS.CategoriaHabilidad
+import MODELOS.GESTO_BRAZOS_CRUZADOS
 import MODELOS.MetricaVideo
 import MODELOS.NivelExperiencia
 import MODELOS.PasoPlanDto
+import SERVICIOS.RACHA_MINIMA_BRAZOS
+import SERVICIOS.RACHA_MINIMA_MIRADA
+import SERVICIOS.RACHA_MINIMA_TOQUE
+import SERVICIOS.UMBRAL_BRAZOS_CRUZADOS
+import SERVICIOS.UMBRAL_MIRADA
+import SERVICIOS.UMBRAL_TOQUE
+import SERVICIOS.cadenciaObservadaMs
 import SERVICIOS.calcularDetalleCorporal
 import SERVICIOS.planEstudioDetallado
 import kotlinx.serialization.encodeToString
@@ -133,5 +141,82 @@ class PruebaCalculadoraDetalleCorporal {
         val paso = json.decodeFromString<PasoPlanDto>("""{"titulo":"X"}""")
         assertNotNull(paso)
         assertTrue(paso.recursos.isEmpty())
+    }
+
+    private fun ventanaEn(ms: Long, vararg gestos: Pair<String, Double>) = MetricaVideo(
+        timestampMs = ms,
+        contactoVisual = null,
+        postura = null,
+        confianza = null,
+        gestos = gestos.takeIf { it.isNotEmpty() }?.let { g -> JsonObject(g.associate { it.first to JsonPrimitive(it.second) }) }
+    )
+
+    @Test
+    fun `cadencia de 6,75 s detecta episodios de brazos cruzados`() {
+        val cadenciaMs = 6750L
+        val vs = listOf(
+            ventanaEn(0L * cadenciaMs, GESTO_BRAZOS_CRUZADOS to UMBRAL_BRAZOS_CRUZADOS + 0.2),
+            ventanaEn(1L * cadenciaMs, GESTO_BRAZOS_CRUZADOS to UMBRAL_BRAZOS_CRUZADOS + 0.2),
+            ventanaEn(2L * cadenciaMs, GESTO_BRAZOS_CRUZADOS to UMBRAL_BRAZOS_CRUZADOS + 0.2),
+            ventanaEn(3L * cadenciaMs, GESTO_BRAZOS_CRUZADOS to 0.0),
+            ventanaEn(4L * cadenciaMs, GESTO_BRAZOS_CRUZADOS to 0.0)
+        )
+        assertEquals(cadenciaMs, cadenciaObservadaMs(vs))
+        val d = calcularDetalleCorporal(vs)!!
+        assertEquals(1, d.brazosCruzados!!.cantidad)
+        assertEquals(20.3, d.brazosCruzados!!.tiempoTotalSeg)
+    }
+
+    @Test
+    fun `sesion de 108 s con pocas ventanas no infla duracion ni porcentaje`() {
+        // 16 ventanas de 500 ms (8 s de muestras) dentro de una sesión real de 108 s.
+        val vs = (0 until 16).map { ventana(it, GESTO_BRAZOS_CRUZADOS to 1.0) }
+        val d = calcularDetalleCorporal(vs, duracionSesionSeg = 108.0)!!
+        assertEquals(108.0, d.duracionAnalizadaSeg)
+        assertTrue(d.duracionAnalizadaSeg!! != 8.0)
+        assertTrue(d.brazosCruzados!!.porcentajeTiempo!! < 100.0)
+        assertEquals(7.4, d.brazosCruzados!!.porcentajeTiempo)
+        assertTrue(d.observaciones.none { it.contains("100 %") })
+    }
+
+    @Test
+    fun `invariante episodios menor o igual a duracionTotalSeg dividido por rachaMinimaSeg`() {
+        val cadenciaMs = 6750L
+        val vs = (0 until 12).map { i ->
+            ventanaEn(
+                i * cadenciaMs,
+                "mirada_fuera" to if (i % 2 == 0) UMBRAL_MIRADA + 0.2 else 0.0,
+                "toca_cara" to if (i % 3 == 0) UMBRAL_TOQUE + 0.2 else 0.0,
+                GESTO_BRAZOS_CRUZADOS to if (i in 0..2 || i in 5..7) UMBRAL_BRAZOS_CRUZADOS + 0.2 else 0.0
+            )
+        }
+        val d = calcularDetalleCorporal(vs)!!
+        val cadenciaSeg = cadenciaObservadaMs(vs) / 1000.0
+        val duracionTotalSeg = d.duracionAnalizadaSeg!!
+        assertTrue(d.desviosMirada!!.cantidad <= duracionTotalSeg / (RACHA_MINIMA_MIRADA * cadenciaSeg))
+        assertTrue(d.toquesCara!!.cantidad <= duracionTotalSeg / (RACHA_MINIMA_TOQUE * cadenciaSeg))
+        assertTrue(d.brazosCruzados!!.cantidad <= duracionTotalSeg / (RACHA_MINIMA_BRAZOS * cadenciaSeg))
+    }
+
+    @Test
+    fun `hueco mayor a cadencia observada por 1,5 corta la racha`() {
+        // Cadencia observada = 6750 ms -> hueco máximo = 10125 ms.
+        // Salto de 15000 ms entre la segunda y tercera ventana divide 4 muestras activas en 2 + 2 (< RACHA_MINIMA_BRAZOS = 3).
+        val conHueco = listOf(
+            ventanaEn(0L, GESTO_BRAZOS_CRUZADOS to 1.0),
+            ventanaEn(6750L, GESTO_BRAZOS_CRUZADOS to 1.0),
+            ventanaEn(21750L, GESTO_BRAZOS_CRUZADOS to 1.0),
+            ventanaEn(28500L, GESTO_BRAZOS_CRUZADOS to 1.0)
+        )
+        assertEquals(6750L, cadenciaObservadaMs(conHueco))
+        assertEquals(0, calcularDetalleCorporal(conHueco)!!.brazosCruzados!!.cantidad)
+
+        val sinHueco = listOf(
+            ventanaEn(0L, GESTO_BRAZOS_CRUZADOS to 1.0),
+            ventanaEn(6750L, GESTO_BRAZOS_CRUZADOS to 1.0),
+            ventanaEn(13500L, GESTO_BRAZOS_CRUZADOS to 1.0),
+            ventanaEn(20250L, GESTO_BRAZOS_CRUZADOS to 1.0)
+        )
+        assertEquals(1, calcularDetalleCorporal(sinHueco)!!.brazosCruzados!!.cantidad)
     }
 }

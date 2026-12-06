@@ -29,8 +29,10 @@ internal const val RACHA_MINIMA_MIRADA = 1
 internal const val RACHA_MINIMA_TOQUE = 1
 internal const val RACHA_MINIMA_BRAZOS = 3
 
-/** Si entre dos ventanas pasa más que esto (ms) hubo un hueco y la racha se corta. */
-private const val HUECO_MAXIMO_MS = 750L
+/** Factor sobre la cadencia real observada para considerar que hubo un hueco entre muestras. */
+private const val FACTOR_HUECO_CADENCIA = 1.5
+
+private const val CADENCIA_BASE_MS = 500L
 
 private const val PASOS_PLAN_MINIMOS = 6
 private const val PASOS_PLAN_MAXIMOS = 8
@@ -39,43 +41,61 @@ private fun MetricaVideo.gesto(clave: String): Double? = (gestos?.get(clave) as?
 
 private fun redondear(valor: Double): Double = BigDecimal.valueOf(valor).setScale(1, RoundingMode.HALF_UP).toDouble()
 
+/** Estima la cadencia real (ms) entre muestras consecutivas usando la mediana de los deltas positivos. */
+internal fun cadenciaObservadaMs(ordenadas: List<MetricaVideo>): Long {
+    val deltas = ordenadas.zipWithNext { a, b -> b.timestampMs - a.timestampMs }.filter { it > 0L }.sorted()
+    if (deltas.isEmpty()) return CADENCIA_BASE_MS
+    return deltas[(deltas.size - 1) / 2]
+}
+
 /**
  * Episodios de [clave]: rachas de ventanas consecutivas activas de al menos [rachaMinima] ventanas.
  * null si ninguna ventana trae la clave (reportes viejos o app sin ese gesto): "sin medir", no cero episodios.
  */
-internal fun episodios(ventanas: List<MetricaVideo>, clave: String, rachaMinima: Int, duracionSeg: Double, umbral: Double = UMBRAL_VENTANA_ACTIVA): EpisodiosConductaDto? {
+internal fun episodios(
+    ventanas: List<MetricaVideo>,
+    clave: String,
+    rachaMinima: Int,
+    duracionSeg: Double,
+    umbral: Double = UMBRAL_VENTANA_ACTIVA,
+    cadenciaMs: Long = cadenciaObservadaMs(ventanas)
+): EpisodiosConductaDto? {
     if (ventanas.none { it.gesto(clave) != null }) return null
+    val huecoMaximoMs = (cadenciaMs * FACTOR_HUECO_CADENCIA).toLong().coerceAtLeast(1L)
+    val segundosPorMuestra = cadenciaMs / 1000.0
     val rachas = mutableListOf<Int>()
     var actual = 0
     var anterior: Long? = null
     for (v in ventanas) {
         val activa = (v.gesto(clave) ?: 0.0) >= umbral
-        val hueco = anterior != null && v.timestampMs - anterior > HUECO_MAXIMO_MS
+        val hueco = anterior != null && v.timestampMs - anterior > huecoMaximoMs
         if ((!activa || hueco) && actual > 0) { rachas += actual; actual = 0 }
         if (activa) actual++
         anterior = v.timestampMs
     }
     if (actual > 0) rachas += actual
     val validas = rachas.filter { it >= rachaMinima }
-    val total = validas.sum() * SEGUNDOS_POR_VENTANA
+    val total = redondear(validas.sum() * segundosPorMuestra)
     return EpisodiosConductaDto(
         cantidad = validas.size,
         tiempoTotalSeg = total,
-        duracionMaximaSeg = (validas.maxOrNull() ?: 0) * SEGUNDOS_POR_VENTANA,
-        porcentajeTiempo = if (duracionSeg > 0) redondear(total / duracionSeg * 100) else null
+        duracionMaximaSeg = redondear((validas.maxOrNull() ?: 0) * segundosPorMuestra),
+        porcentajeTiempo = if (duracionSeg > 0) redondear((total / duracionSeg * 100).coerceAtMost(100.0)) else null
     )
 }
 
 /** Informe corporal detallado de las ventanas de una sesión. null si no hay ventanas. */
-fun calcularDetalleCorporal(ventanas: List<MetricaVideo>): DetalleCorporalDto? {
+fun calcularDetalleCorporal(ventanas: List<MetricaVideo>, duracionSesionSeg: Double? = null): DetalleCorporalDto? {
     if (ventanas.isEmpty()) return null
     val ordenadas = ventanas.sortedBy { it.timestampMs }
-    val duracion = ordenadas.size * SEGUNDOS_POR_VENTANA
+    val cadenciaMs = cadenciaObservadaMs(ordenadas)
+    val duracionVentanasSeg = redondear(((ordenadas.last().timestampMs - ordenadas.first().timestampMs) + cadenciaMs) / 1000.0)
+    val duracion = duracionSesionSeg?.takeIf { it > 0.0 }?.let(::redondear) ?: duracionVentanasSeg
     val rostro = ordenadas.mapNotNull { it.gesto("rostro_visible") }
     val gesticula = ordenadas.mapNotNull { it.gesto("gesticula_manos") }
-    val mirada = episodios(ordenadas, "mirada_fuera", RACHA_MINIMA_MIRADA, duracion, UMBRAL_MIRADA)
-    val toques = episodios(ordenadas, "toca_cara", RACHA_MINIMA_TOQUE, duracion, UMBRAL_TOQUE)
-    val brazos = episodios(ordenadas, GESTO_BRAZOS_CRUZADOS, RACHA_MINIMA_BRAZOS, duracion, UMBRAL_BRAZOS_CRUZADOS)
+    val mirada = episodios(ordenadas, "mirada_fuera", RACHA_MINIMA_MIRADA, duracion, UMBRAL_MIRADA, cadenciaMs)
+    val toques = episodios(ordenadas, "toca_cara", RACHA_MINIMA_TOQUE, duracion, UMBRAL_TOQUE, cadenciaMs)
+    val brazos = episodios(ordenadas, GESTO_BRAZOS_CRUZADOS, RACHA_MINIMA_BRAZOS, duracion, UMBRAL_BRAZOS_CRUZADOS, cadenciaMs)
     return DetalleCorporalDto(
         duracionAnalizadaSeg = duracion,
         rostroVisiblePct = rostro.takeIf { it.isNotEmpty() }?.let { r -> redondear(r.count { it >= UMBRAL_VENTANA_ACTIVA } * 100.0 / r.size) },
@@ -85,19 +105,24 @@ fun calcularDetalleCorporal(ventanas: List<MetricaVideo>): DetalleCorporalDto? {
         desviosMirada = mirada,
         toquesCara = toques,
         brazosCruzados = brazos,
-        observaciones = observaciones(mirada, toques, brazos)
+        observaciones = observaciones(mirada, toques, brazos, duracion)
     )
 }
 
 private fun segundos(valor: Double): String = if (valor % 1.0 == 0.0) valor.toInt().toString() else valor.toString().replace('.', ',')
 
-private fun observaciones(mirada: EpisodiosConductaDto?, toques: EpisodiosConductaDto?, brazos: EpisodiosConductaDto?): List<String> = listOfNotNull(
+private fun observaciones(
+    mirada: EpisodiosConductaDto?,
+    toques: EpisodiosConductaDto?,
+    brazos: EpisodiosConductaDto?,
+    duracionSeg: Double
+): List<String> = listOfNotNull(
     mirada?.takeIf { it.cantidad > 0 }?.let {
         "Miraste fuera de cámara ${veces(it.cantidad)} durante ${segundos(it.tiempoTotalSeg)} s en total (la más larga, ${segundos(it.duracionMaximaSeg)} s)"
     },
     toques?.takeIf { it.cantidad > 0 }?.let { "Te tocaste la cara ${veces(it.cantidad)} durante ${segundos(it.tiempoTotalSeg)} s en total" },
     brazos?.takeIf { it.cantidad > 0 }?.let {
-        "Mantuviste los brazos cruzados ${veces(it.cantidad)} durante ${segundos(it.tiempoTotalSeg)} s (${segundos(it.porcentajeTiempo ?: 0.0)} % del tiempo)"
+        "Mantuviste los brazos cruzados ${veces(it.cantidad)} durante ${segundos(it.tiempoTotalSeg)} s (${segundos(it.porcentajeTiempo ?: 0.0)} % de los ${segundos(duracionSeg)} s analizados)"
     }
 )
 

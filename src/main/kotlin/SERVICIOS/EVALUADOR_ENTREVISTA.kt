@@ -78,7 +78,8 @@ data class EvaluacionEntrevista(
     val resumen: String? = null,
     val planEstudio: List<String> = emptyList(),
     val modo: ModoEvaluacion,
-    val uso: UsoLlm? = null
+    val uso: UsoLlm? = null,
+    val motivoEvaluacion: String? = null
 )
 
 /** Evalúa las respuestas abiertas de una entrevista. Estrategias: freemium (sin costo) e IA (premium). */
@@ -160,7 +161,10 @@ class EvaluadorEntrevistaIa(
 
     override suspend fun evaluar(contexto: ContextoEvaluacionEntrevista): EvaluacionEntrevista {
         // Sin respuestas abiertas no hay nada que justifique el costo de una llamada.
-        if (contexto.respuestas.isEmpty()) return respaldo.evaluar(contexto)
+        if (contexto.respuestas.isEmpty()) {
+            log.info("Evaluación con IA omitida: sin respuestas abiertas; se usa el motor freemium")
+            return respaldo.evaluar(contexto).copy(motivoEvaluacion = "no hubo respuestas abiertas con transcripción para analizar")
+        }
         var pagada: RespuestaProveedorIa? = null
         return try {
             val respuesta = withTimeout(tiempoMaximo.toMillis()) {
@@ -177,12 +181,12 @@ class EvaluadorEntrevistaIa(
         } catch (e: TimeoutCancellationException) {
             // Solo el tope propio: un apagado o la cancelación del cliente llegan como CancellationException y siguen de largo.
             log.warn("Evaluación con IA superó {} s; se usa el motor freemium", tiempoMaximo.seconds)
-            respaldo.evaluar(contexto)
+            respaldo.evaluar(contexto).copy(motivoEvaluacion = "la IA tardó demasiado en responder")
         } catch (e: ErrorAplicacion) {
             log.warn("Evaluación con IA no disponible ({}); se usa el motor freemium", e.codigo)
             // Si el LLM alcanzó a responder (y cobrar) algo inválido, su uso se guarda igual para el control de costos;
             // el reporte queda en modo freemium, así que no descuenta del tope mensual (D17).
-            respaldo.evaluar(contexto).copy(uso = pagada?.let { usoDe(it) })
+            respaldo.evaluar(contexto).copy(uso = pagada?.let { usoDe(it) }, motivoEvaluacion = "error temporal del servicio de IA")
         }
     }
 

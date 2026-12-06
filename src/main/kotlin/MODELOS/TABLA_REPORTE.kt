@@ -27,6 +27,7 @@ object TablaReporteEntrevista : Table("reporte_entrevista") {
     val estado = varchar("estado_generacion", 15).default(EstadoReporte.GENERANDO.valorBd)
     val errorDetalle = text("error_detalle").nullable()
     val modoEvaluacion = varchar("modo_evaluacion", 10).default(ModoEvaluacion.FREEMIUM.valorBd)
+    val motivoEvaluacion = text("motivo_evaluacion").nullable()
     val modeloLlm = varchar("modelo_llm", 60).nullable()
     val tokensEntrada = integer("tokens_entrada").nullable()
     val tokensSalida = integer("tokens_salida").nullable()

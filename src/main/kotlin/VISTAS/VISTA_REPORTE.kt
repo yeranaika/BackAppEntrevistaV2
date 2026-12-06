@@ -19,6 +19,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.Duration
 
 private const val MENSAJE_ERROR_REPORTE = "No pudimos generar tu reporte. Puedes volver a intentarlo."
 
@@ -44,6 +47,7 @@ fun SesionEntrevista.aReporte(reporte: ReporteEntrevista?): RespuestaReporteEntr
         detalleCorporal = reporte?.detalleCorporal?.takeIf { listo },
         planEstudioDetallado = reporte?.planEstudioDetallado.orEmpty(),
         modoEvaluacion = reporte?.modo?.valorBd?.takeIf { listo },
+        motivoEvaluacion = reporte?.motivoEvaluacion?.takeIf { listo },
         // El código interno del error queda en la BD; al usuario solo un mensaje claro.
         error = MENSAJE_ERROR_REPORTE.takeIf { estado == EstadoReporte.ERROR },
         puedeReintentar = estado == EstadoReporte.ERROR && (reporte?.intentos ?: 0) < INTENTOS_MAXIMOS_REPORTE,
@@ -51,8 +55,21 @@ fun SesionEntrevista.aReporte(reporte: ReporteEntrevista?): RespuestaReporteEntr
             RespuestaSkillReporte(it.skillId?.toString(), it.nombre, it.categoria.valorBd, it.puntaje.toDouble(), it.nivelEvaluado?.valorBd, it.observacion, it.preguntasRespondidas)
         },
         preguntas = if (listo) preguntas.map { it.aFeedback() } else emptyList(),
-        fechaGeneracion = reporte?.fecha?.toString()?.takeIf { estado != EstadoReporte.GENERANDO }
+        fechaGeneracion = reporte?.fecha?.toString()?.takeIf { estado != EstadoReporte.GENERANDO },
+        coberturaPct = calcularCoberturaPct(reporte)?.takeIf { listo }
     )
+}
+
+/** Porcentaje de la sesión cubierto por métricas de video (duracionAnalizadaSeg / duración real), acotado a 0..100. */
+private fun SesionEntrevista.calcularCoberturaPct(reporte: ReporteEntrevista?): Double? {
+    if (reporte == null) return null
+    reporte.coberturaPct?.let { return it }
+    val detalle = reporte.detalleCorporal ?: return null
+    val fin = fechaFin ?: return null
+    val duracionRealSeg = Duration.between(fechaInicio, fin).toMillis() / 1000.0
+    if (duracionRealSeg <= 0.0) return null
+    val pct = ((detalle.duracionAnalizadaSeg / duracionRealSeg) * 100.0).coerceIn(0.0, 100.0)
+    return BigDecimal.valueOf(pct).setScale(1, RoundingMode.HALF_UP).toDouble()
 }
 
 private fun PreguntaSesion.aFeedback(): RespuestaFeedbackPregunta {

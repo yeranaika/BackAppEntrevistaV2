@@ -89,7 +89,9 @@ data class ResultadoReporte(
     val planEstudio: List<String> = emptyList(),
     /** null si no hubo métricas de video. */
     val detalleCorporal: DetalleCorporalDto? = null,
-    val planEstudioDetallado: List<PasoPlanDto> = emptyList()
+    val planEstudioDetallado: List<PasoPlanDto> = emptyList(),
+    /** Motivo por el que se usó evaluación estándar en vez de IA (null si se usó IA). Va al final para no desplazar call sites posicionales. */
+    val motivoEvaluacion: String? = null
 )
 
 /** Episodios de una conducta (mirada fuera, toque en la cara, brazos cruzados) durante el video. */
@@ -144,7 +146,10 @@ data class ReporteEntrevista(
     val uso: UsoLlm?,
     val intentos: Int,
     val detalles: List<DetalleSkillReporte>,
-    val fecha: Instant
+    val fecha: Instant,
+    /** Motivo por el que se usó evaluación estándar en vez de IA (null si se usó IA). Va al final para no desplazar call sites posicionales. */
+    val motivoEvaluacion: String? = null,
+    val coberturaPct: Double? = null
 )
 
 /** Para el historial: el reporte con los datos de su entrevista. */
