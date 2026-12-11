@@ -25,6 +25,12 @@ val GESTOS_OBSERVABLES = setOf(
     "toca_cara", "manos_visibles", "gesticula_manos", "movimiento_cabeza", "cabeza_inclinada", "mirada_fuera", "rostro_visible"
 )
 
+/**
+ * Gesto que la app envía desde la tanda del informe corporal detallado. Se acepta aparte de [GESTOS_OBSERVABLES]
+ * porque esa lista debe coincidir con el manifiesto del modelo DIVLARA (que no lo produce).
+ */
+const val GESTO_BRAZOS_CRUZADOS = "brazos_cruzados"
+
 /** Opción de una pregunta tal como estaba al armar la sesión (se guarda en opciones_snap). */
 @Serializable
 data class OpcionSnapshot(

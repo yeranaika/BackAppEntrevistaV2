@@ -147,9 +147,13 @@ class RepositorioReporteExposed : RepositorioReporte {
                 it[areasMejora] = resultado.areasMejora
                 it[recomendaciones] = resultado.recomendaciones
                 it[resumen] = resultado.resumen
+                it[planEstudio] = resultado.planEstudio
+                it[detalleCorporal] = resultado.detalleCorporal
+                it[planEstudioDetallado] = resultado.planEstudioDetallado
                 it[estado] = EstadoReporte.LISTO.valorBd
                 it[errorDetalle] = null
                 it[modoEvaluacion] = resultado.modo.valorBd
+                it[motivoEvaluacion] = resultado.motivoEvaluacion
                 it[modeloLlm] = resultado.uso?.modelo
                 it[tokensEntrada] = resultado.uso?.tokensEntrada
                 it[tokensSalida] = resultado.uso?.tokensSalida
@@ -175,6 +179,7 @@ class RepositorioReporteExposed : RepositorioReporte {
                     put("observacion", evaluacion.observacion)
                     putJsonArray("mejoras") { evaluacion.mejoras.forEach { add(JsonPrimitive(it)) } }
                     put("modo", evaluacion.modo.valorBd)
+                    evaluacion.evidencia?.let { put("evidencia", it) }
                 }
                 TablaSesionPreguntaRespuesta.update({
                     (TablaSesionPreguntaRespuesta.respuestaId eq evaluacion.preguntaSesionId) and (TablaSesionPreguntaRespuesta.sesionId eq sesionId)
@@ -387,8 +392,12 @@ class RepositorioReporteExposed : RepositorioReporte {
             areasMejora = this[TablaReporteEntrevista.areasMejora],
             recomendaciones = this[TablaReporteEntrevista.recomendaciones],
             resumen = this[TablaReporteEntrevista.resumen],
+            planEstudio = this[TablaReporteEntrevista.planEstudio],
+            detalleCorporal = this[TablaReporteEntrevista.detalleCorporal],
+            planEstudioDetallado = this[TablaReporteEntrevista.planEstudioDetallado],
             errorDetalle = this[TablaReporteEntrevista.errorDetalle],
             modo = ModoEvaluacion.desdeBd(this[TablaReporteEntrevista.modoEvaluacion]),
+            motivoEvaluacion = this[TablaReporteEntrevista.motivoEvaluacion],
             uso = modelo?.let {
                 UsoLlm(it, this[TablaReporteEntrevista.tokensEntrada], this[TablaReporteEntrevista.tokensSalida], this[TablaReporteEntrevista.costoUsd]?.toDouble() ?: 0.0)
             },

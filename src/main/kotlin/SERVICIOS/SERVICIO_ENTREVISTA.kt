@@ -279,7 +279,7 @@ class ServicioEntrevista(
 
     /** Solo las claves de [GESTOS_OBSERVABLES] (RNF10); null si no queda ninguna. */
     private fun soloGestosObservables(gestos: JsonObject?): JsonObject? =
-        gestos?.filterKeys { it in GESTOS_OBSERVABLES }?.takeIf { it.isNotEmpty() }?.let(::JsonObject)
+        gestos?.filterKeys { it in GESTOS_OBSERVABLES || it == MODELOS.GESTO_BRAZOS_CRUZADOS }?.takeIf { it.isNotEmpty() }?.let(::JsonObject)
 
     private fun entrevistaNoActiva() = ErrorConflicto("entrevista_no_activa", "La entrevista ya fue finalizada o cancelada")
     private fun sinRespuestas() = ErrorValidacion("sin_respuestas", "Responde al menos una pregunta")

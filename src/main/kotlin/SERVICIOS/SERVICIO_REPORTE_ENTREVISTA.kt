@@ -201,7 +201,10 @@ class ServicioReporteEntrevista(
 
     /** Si falla, el reporte igual queda listo: el puntaje por skill se puede volver a acumular en la próxima entrevista. */
     private suspend fun acumularNiveles(sesion: SesionEntrevista, detalles: List<DetalleSkillReporte>) {
-        val evaluaciones = detalles.mapNotNull { d -> d.skillId?.let { EvaluacionNivelSkill(it, d.puntaje, nivel = null) } }
+        // Las skills cuyas preguntas quedaron sin responder no deben contaminar el promedio acumulado con ceros.
+        val evaluaciones = detalles
+            .filter { it.preguntasRespondidas > 0 }
+            .mapNotNull { d -> d.skillId?.let { EvaluacionNivelSkill(it, d.puntaje, nivel = null) } }
         try {
             niveles.acumular(sesion.usuarioId, evaluaciones, reloj.instant())
         } catch (e: CancellationException) {
@@ -229,11 +232,40 @@ class ServicioReporteEntrevista(
     private suspend fun calcular(sesion: SesionEntrevista): ResultadoReporte {
         val abiertas = sesion.preguntas.filter { it.tipo != TipoPregunta.OPCION_MULTIPLE && !it.transcripcion.isNullOrBlank() }
         // Primero lo barato; la reserva del cupo (que bloquea al usuario en la BD) va al final.
-        val reservaIa = if (evaluadorIa != null && abiertas.isNotEmpty() && premium.esPremium(sesion.usuarioId)) reservarCupoIa(sesion) else null
+        val (reservaIa, motivoPrevio) = when {
+            evaluadorIa == null -> {
+                log.info("Evaluación estándar en entrevista {}: IA no configurada", sesion.id)
+                null to "la IA no está configurada en el servidor"
+            }
+            abiertas.isEmpty() -> {
+                log.info("Evaluación estándar en entrevista {}: sin respuestas abiertas con transcripción", sesion.id)
+                null to "no hubo respuestas abiertas con transcripción para analizar"
+            }
+            !premium.esPremium(sesion.usuarioId) -> {
+                log.info("Evaluación estándar en entrevista {}: usuario {} sin plan premium", sesion.id, sesion.usuarioId)
+                null to "requiere plan premium"
+            }
+            else -> reservarCupoIa(sesion)
+        }
         val evaluador = if (reservaIa != null) evaluadorIa!! else evaluadorGratis
+        val video = metricas.resumir(sesion.id)
+        val corporal = video?.let { puntajeCorporal(it) }
+        val ventanas = metricas.listarVentanas(sesion.id)
+        val notaVideo = notaCoberturaVideo(sesion, video, ventanas.size)
+        // Sin ventanas de video no hay informe corporal (null); las señales alimentan juntas al informe y a la IA evaluadora.
+        val detalleCorporalBase = calcularDetalleCorporal(ventanas)
+        val detalleCorporal = if (detalleCorporalBase != null && notaVideo != null) {
+            detalleCorporalBase.copy(observaciones = detalleCorporalBase.observaciones + notaVideo)
+        } else {
+            detalleCorporalBase
+        }
         val inicioEvaluacion = System.nanoTime()
-        val evaluacion = evaluador.evaluar(ContextoEvaluacionEntrevista(sesion.cargoObjetivo, sesion.nivel, abiertas.map { aEvaluar(it) }))
-        log.info("Evaluación de la entrevista {}: {} respuestas abiertas, modo {}, {} ms", sesion.id, abiertas.size, evaluacion.modo.valorBd, milisDesde(inicioEvaluacion))
+        val evaluacion = evaluador.evaluar(ContextoEvaluacionEntrevista(sesion.cargoObjetivo, sesion.nivel, abiertas.map { aEvaluar(it) }, corporal, detalleCorporal))
+        val motivoEvaluacion = if (evaluacion.modo == ModoEvaluacion.IA) null else (evaluacion.motivoEvaluacion ?: motivoPrevio)
+        log.info(
+            "Evaluación de la entrevista {}: {} respuestas abiertas, modo {}, motivo {}, {} ms",
+            sesion.id, abiertas.size, evaluacion.modo.valorBd, motivoEvaluacion ?: "ia", milisDesde(inicioEvaluacion)
+        )
         val porPregunta = evaluacion.evaluaciones.associateBy { it.preguntaSesionId }
 
         // Puntaje de cada pregunta. Las no respondidas cuentan 0; un clip sin transcripción no se puede evaluar y no cuenta.
@@ -247,10 +279,10 @@ class ServicioReporteEntrevista(
         }
         val tecnico = promedio(puntajes.filterKeys { it.categoria == CategoriaHabilidad.TECNICA }.values)
         val blando = promedio(puntajes.filterKeys { it.categoria == CategoriaHabilidad.BLANDA }.values)
-        val video = metricas.resumir(sesion.id)
-        val corporal = video?.let { puntajeCorporal(it) }
         val detalles = detallesPorSkill(sesion, puntajes)
         val recomendaciones = recomendaciones(sesion, detalles)
+        val resumenBase = evaluacion.resumen ?: resumenFreemium(sesion, global(tecnico, blando, corporal), detalles, conceptosPorRepasar(evaluacion), motivoEvaluacion)
+        val resumenFinal = if (notaVideo != null) "$resumenBase $notaVideo" else resumenBase
 
         return ResultadoReporte(
             puntajeGlobal = decimal(global(tecnico, blando, corporal)),
@@ -261,13 +293,17 @@ class ServicioReporteEntrevista(
             fortalezas = fortalezas(evaluacion, detalles, blando, corporal),
             areasMejora = areasMejora(evaluacion, sesion, detalles, corporal, sinTranscripcion.size),
             recomendaciones = recomendaciones,
-            resumen = evaluacion.resumen ?: resumenFreemium(sesion, global(tecnico, blando, corporal), detalles, conceptosPorRepasar(evaluacion)),
+            resumen = resumenFinal,
+            planEstudio = evaluacion.planEstudio,
+            detalleCorporal = detalleCorporal,
+            planEstudioDetallado = planEstudioDetallado(sesion.cargoObjetivo, sesion.nivel, detalles, detalleCorporal),
             modo = evaluacion.modo,
+            motivoEvaluacion = motivoEvaluacion,
             uso = evaluacion.uso,
             detalles = detalles,
             evaluaciones = abiertas.mapNotNull { pregunta ->
                 porPregunta[pregunta.id]?.let {
-                    EvaluacionPreguntaSesion(pregunta.id, pregunta.categoria, decimal(it.puntaje), it.observacion, it.mejoras, evaluacion.modo)
+                    EvaluacionPreguntaSesion(pregunta.id, pregunta.categoria, decimal(it.puntaje), it.observacion, it.mejoras, evaluacion.modo, it.evidencia)
                 }
             },
             // Una evaluación con IA queda con la fecha de su reserva: así cuenta en el mes en que tomó el cupo aunque la
@@ -279,10 +315,13 @@ class ServicioReporteEntrevista(
     /**
      * Toma un cupo del tope mensual de IA (D17) y devuelve el instante de la reserva, que fija el mes al que se cobra.
      * null si el usuario ya lo agotó, si el tope es 0 o si la reserva falla: en todos esos casos el reporte sale igual,
-     * con el motor freemium (D09).
+     * con el motor freemium (D09), junto con el motivo del respaldo.
      */
-    private suspend fun reservarCupoIa(sesion: SesionEntrevista): Instant? {
-        if (evaluacionesIaMensuales <= 0) return null
+    private suspend fun reservarCupoIa(sesion: SesionEntrevista): Pair<Instant?, String?> {
+        if (evaluacionesIaMensuales <= 0) {
+            log.info("Evaluación estándar en entrevista {}: cupo mensual de IA configurado en 0", sesion.id)
+            return null to "la evaluación con IA está desactivada temporalmente"
+        }
         val ahora = reloj.instant()
         val periodo = periodoMensualIa(ahora)
         val reservada = try {
@@ -293,16 +332,16 @@ class ServicioReporteEntrevista(
             throw e
         } catch (e: Exception) {
             log.warn("No se pudo reservar la evaluación con IA de la entrevista {}; se usa el motor freemium", sesion.id, e)
-            return null
+            return null to "no se pudo verificar tu cupo mensual de IA"
         }
         if (!reservada) {
             log.info(
                 "Tope mensual de evaluaciones con IA alcanzado: usuario {} ({} por mes, {}); la entrevista {} se evalúa con el motor freemium",
                 sesion.usuarioId, evaluacionesIaMensuales, periodo.mes, sesion.id
             )
-            return null
+            return null to "alcanzaste tu cupo mensual de evaluaciones con IA"
         }
-        return ahora
+        return ahora to null
     }
 
     private suspend fun aEvaluar(pregunta: PreguntaSesion): RespuestaAbiertaAEvaluar {
@@ -388,7 +427,13 @@ class ServicioReporteEntrevista(
      * Feedback general del motor freemium (sin IA, sin tokens): el nivel de la entrevista (bueno, medio o malo), en qué skills
      * reforzar, qué conceptos faltaron en las respuestas abiertas y un aviso de lo que suma el premium.
      */
-    private fun resumenFreemium(sesion: SesionEntrevista, global: Double, detalles: List<DetalleSkillReporte>, conceptos: List<String>): String {
+    private fun resumenFreemium(
+        sesion: SesionEntrevista,
+        global: Double,
+        detalles: List<DetalleSkillReporte>,
+        conceptos: List<String>,
+        motivoEvaluacion: String? = null
+    ): String {
         val base = "Obtuviste ${puntajeEnteroVisible(global)}/100 en tu entrevista para ${sesion.cargoObjetivo} (nivel ${nombreNivel(sesion.nivel)})."
         val nivel = when {
             global >= UMBRAL_FORTALEZA -> " Resultado bueno: dominas lo esencial."
@@ -399,7 +444,23 @@ class ServicioReporteEntrevista(
         val reforzar = detalles.filter { it.puntaje.toDouble() < UMBRAL_NIVEL_LOGRADO }.takeIf { it.isNotEmpty() }
             ?.let { lista -> " Conviene reforzar ${lista.take(3).joinToString(", ") { it.nombre }}." }.orEmpty()
         val repasar = conceptos.takeIf { it.isNotEmpty() }?.let { " Conceptos para repasar: ${it.joinToString(", ")}." }.orEmpty()
-        return base + nivel + mejor + reforzar + repasar + AVISO_PREMIUM
+        val avisoModo = motivoEvaluacion?.let { " Evaluación estándar — la IA no estuvo disponible: $it." }.orEmpty()
+        return base + nivel + mejor + reforzar + repasar + avisoModo + AVISO_PREMIUM
+    }
+
+    /** Texto explícito cuando no hubo datos de video o la cobertura analizada fue muy baja frente a la duración de la sesión (S4). */
+    private fun notaCoberturaVideo(sesion: SesionEntrevista, video: ResumenMetricasVideo?, cantidadVentanas: Int): String? {
+        if (video == null && cantidadVentanas == 0) {
+            return "No analizamos tu postura: la sesión no tuvo video."
+        }
+        if (cantidadVentanas <= 0) return null
+        val duracionSesionSeg = sesion.fechaFin?.let { java.time.Duration.between(sesion.fechaInicio, it).seconds }?.takeIf { it > 0 } ?: return null
+        val analizadosSeg = cantidadVentanas * 0.5
+        if (analizadosSeg >= duracionSesionSeg * 0.5) return null
+        val locale = java.util.Locale.forLanguageTag("es-CL")
+        val segTxt = if (analizadosSeg % 1.0 == 0.0) analizadosSeg.toInt().toString() else String.format(locale, "%.1f", analizadosSeg)
+        val pctTxt = String.format(locale, "%.1f", (analizadosSeg / duracionSesionSeg) * 100.0)
+        return "Analizamos $segTxt s de tus $duracionSesionSeg s ($pctTxt %) de video."
     }
 
     /** Los conceptos que más faltaron en las respuestas abiertas (el motor freemium los deja como "Incluye el concepto: X"). */

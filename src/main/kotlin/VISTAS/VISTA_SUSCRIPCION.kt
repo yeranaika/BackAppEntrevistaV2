@@ -1,7 +1,9 @@
 package VISTAS
 
 import ESQUEMAS.RespuestaCodigoCreado
+import ESQUEMAS.RespuestaCodigoListado
 import ESQUEMAS.RespuestaEstadoSuscripcion
+import MODELOS.CodigoAdmin
 import MODELOS.CodigoSuscripcion
 import MODELOS.PROVEEDOR_GOOGLE_PLAY
 import SERVICIOS.EstadoSuscripcion
@@ -26,4 +28,14 @@ fun CodigoSuscripcion.aRespuesta() = RespuestaCodigoCreado(
     expiracion = expiracion?.toString(),
     maxUsos = maxUsos,
     tipoLicencia = tipoLicencia
+)
+
+fun CodigoAdmin.aRespuesta() = RespuestaCodigoListado(
+    codigo = codigo,
+    etiqueta = etiqueta,
+    creacion = creacion.toEpochMilli(),
+    expiracion = expiracion?.toString(),
+    maxUsos = maxUsos,
+    usosRealizados = usosRealizados,
+    activo = activo
 )

@@ -1,5 +1,6 @@
 package SERVICIOS
 
+import CONFIGURACION.ProveedorEstadoModeloDivlara
 import CONFIGURACION.ResultadoPrediccionDivlara
 import ESQUEMAS.SolicitudPrediccionVision
 
@@ -10,3 +11,10 @@ import ESQUEMAS.SolicitudPrediccionVision
 fun interface PredictorVision {
     suspend fun predecir(solicitud: SolicitudPrediccionVision): ResultadoPrediccionDivlara
 }
+
+/**
+ * Qué necesita el backend del motor de visión, sea cual sea dónde corra: predecir, exponer el estado
+ * del modelo (para /health) y poder cerrarse al apagar. El cliente HTTP y el predictor embebido en la
+ * misma JVM (MOTOR_MODO=local) implementan este mismo contrato.
+ */
+interface MotorVision : PredictorVision, ProveedorEstadoModeloDivlara, AutoCloseable

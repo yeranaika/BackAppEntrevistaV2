@@ -263,6 +263,39 @@ class PruebaControladorFase4 {
         assertEquals(HttpStatusCode.Unauthorized, enviar("GET", "/billing/status").status)
     }
 
+    @Test
+    fun `el listado de codigos es solo admin y trae los emitidos con sus usos`() = testApplication {
+        val sistema = SistemaPrueba()
+        application { sistema.montar(this) }
+        val ana = tokenDe(sistema, "ana@ejemplo.com")
+        val admin = tokenDe(sistema, "admin@ejemplo.com", ROL_ADMIN)
+
+        assertEquals(HttpStatusCode.Forbidden, enviar("GET", "/billing/admin/codes", token = ana).status)
+
+        val pedido = """{"days":30,"max_uses":2,"license_type":"PROM"}"""
+        val codigo = enviar("POST", "/billing/admin/codes", pedido, admin).objeto().texto("code")!!
+        val listado = enviar("GET", "/billing/admin/codes", token = admin)
+        assertEquals(HttpStatusCode.OK, listado.status)
+        val fila = listado.lista().map { it.jsonObject }
+        assertTrue(fila.any {
+            it["code"]?.jsonPrimitive?.content == codigo && it["uses"]?.jsonPrimitive?.int == 0 && it["active"]?.jsonPrimitive?.boolean == true
+        })
+    }
+
+    @Test
+    fun `el canje de codigos tiene su propio limite por IP`() = testApplication {
+        val sistema = SistemaPrueba(limites = ConfiguracionLimites(registrosPorIp = 1_000, recuperacionesPorIp = 1_000, canjesPorIp = 3))
+        application { sistema.montar(this) }
+        val ana = tokenDe(sistema, "ana@ejemplo.com")
+
+        val mala = """{"code":"PROM-NOEXISTEN"}"""
+        // Un código inválido responde 400 (ErrorValidacion → 400), pero el intento SÍ cuenta para el límite.
+        repeat(3) { assertEquals(HttpStatusCode.BadRequest, enviar("POST", "/billing/code/redeem", mala, ana).status) }
+        val bloqueado = enviar("POST", "/billing/code/redeem", mala, ana)
+        assertEquals(HttpStatusCode.TooManyRequests, bloqueado.status)
+        assertEquals("demasiadas_solicitudes", bloqueado.objeto().texto("error"))
+    }
+
     // ---------- Límites y bloqueo ----------
 
     @Test

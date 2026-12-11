@@ -16,6 +16,7 @@ import MODELOS.ReporteEntrevista
 import MODELOS.SesionEntrevista
 import MODELOS.TipoPregunta
 import PRUEBAS.DOBLES.ProveedorEvaluacionFalso
+import VISTAS.aReporte
 import PRUEBAS.DOBLES.SistemaPrueba
 import PRUEBAS.DOBLES.fallaCon
 import PRUEBAS.DOBLES.sembrarPregunta
@@ -304,7 +305,8 @@ class PruebaServicioReporte {
         val reporte = generar(entrevistaFinalizada(), servicioCon(EvaluadorEntrevistaIa(proveedor, "gpt-4o-mini", sistema.evaluadorEntrevistaGratis)))
 
         assertEquals(ModoEvaluacion.IA, reporte.modo)
-        assertEquals("Resumen de la IA.", reporte.resumen)
+        // S4: la sesión del test no tuvo video, así que el resumen lleva la nota de cobertura.
+        assertEquals("Resumen de la IA. No analizamos tu postura: la sesión no tuvo video.", reporte.resumen)
         assertTrue("Comunicación clara" in reporte.fortalezas)
         assertEquals(0, BigDecimal(90).compareTo(reporte.puntajeBlando), "las blandas las puntuó la IA")
         val uso = assertNotNull(reporte.uso)
@@ -313,6 +315,30 @@ class PruebaServicioReporte {
         // Las respuestas del candidato van como datos en el mensaje de usuario, nunca en las instrucciones.
         val solicitud = proveedor.solicitudes.single()
         assertTrue(solicitud.instruccionUsuario.contains("no sé") && !solicitud.prompt.contains("no sé"))
+    }
+
+    /** Lo que ve la app: el reporte ya mapeado, con la sesión recargada (feedback por pregunta incluido). */
+    private fun respuestaDe(sesion: SesionEntrevista, servicio: ServicioReporteEntrevista): ESQUEMAS.RespuestaReporteEntrevista = runBlocking {
+        val reporte = generar(sesion, servicio)
+        sistema.sesionesEntrevista.buscar(sesion.id)!!.aReporte(reporte)
+    }
+
+    @Test
+    fun `la respuesta del reporte con IA incluye plan de estudio y evidencia por pregunta`() {
+        sistema.premium.esPremium = true
+        val r = respuestaDe(entrevistaFinalizada(), servicioCon(ia(ProveedorEvaluacionFalso())))
+        assertEquals(listOf("Repasar fundamentos", "Practicar ejemplos concretos", "Simular entrevistas"), r.planEstudio)
+        val abiertas = r.preguntas.filter { it.tipo != "opcion_multiple" && it.respondida }
+        assertTrue(abiertas.isNotEmpty() && abiertas.all { !it.evidencia.isNullOrBlank() })
+        assertTrue(Json.encodeToString(ESQUEMAS.RespuestaReporteEntrevista.serializer(), r).contains("\"plan_estudio\""))
+    }
+
+    @Test
+    fun `la respuesta del reporte freemium trae plan_estudio vacio y evidencia nula`() {
+        val r = respuestaDe(entrevistaFinalizada(), sistema.reporte)
+        assertEquals(ModoEvaluacion.FREEMIUM.valorBd, r.modoEvaluacion)
+        assertTrue(r.planEstudio.isEmpty())
+        assertTrue(r.preguntas.all { it.evidencia == null })
     }
 
     @Test
@@ -806,5 +832,22 @@ class PruebaServicioReporte {
         assertEquals(2, kotlinProgreso.historial.size)
         assertTrue(kotlinProgreso.historial[0].puntaje < kotlinProgreso.historial[1].puntaje, "mejoró de la primera a la segunda")
         assertEquals(2, kotlinProgreso.nivel.evaluaciones)
+    }
+
+    @Test
+    fun `no acumula en nivel_skill_usuario una skill sin preguntas respondidas`() = runBlocking<Unit> {
+        val sesion = sistema.entrevista.iniciar(ana, PedidoEntrevista(nombreCargo = "Android Developer", nivel = "jr"))
+        // Solo se responde una pregunta blanda (sin skillId); todas las preguntas de Kotlin quedan sin responder.
+        val blanda = sesion.preguntas.first { it.categoria == CategoriaHabilidad.BLANDA }
+        val finalizada = sistema.entrevista.responderYFinalizar(
+            ana, sesion.id, listOf(RespuestaUsuario(blanda.id, texto = "Escuché al equipo y acordamos una solución."))
+        )
+
+        generar(finalizada)
+
+        assertTrue(
+            sistema.nivelesSkill.listar(ana).none { it.skillId == kotlin },
+            "una skill sin preguntas respondidas no debe quedar en nivel_skill_usuario con puntaje 0 y 1 evaluación"
+        )
     }
 }

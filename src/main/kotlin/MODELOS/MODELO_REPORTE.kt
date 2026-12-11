@@ -58,7 +58,8 @@ data class EvaluacionPreguntaSesion(
     val puntaje: BigDecimal,
     val observacion: String,
     val mejoras: List<String>,
-    val modo: ModoEvaluacion
+    val modo: ModoEvaluacion,
+    val evidencia: String? = null
 )
 
 /** Uso del LLM al generar un reporte (null si se usó el motor freemium). */
@@ -84,7 +85,44 @@ data class ResultadoReporte(
     val uso: UsoLlm?,
     val detalles: List<DetalleSkillReporte>,
     val evaluaciones: List<EvaluacionPreguntaSesion>,
-    val fecha: Instant
+    val fecha: Instant,
+    val planEstudio: List<String> = emptyList(),
+    /** null si no hubo métricas de video. */
+    val detalleCorporal: DetalleCorporalDto? = null,
+    val planEstudioDetallado: List<PasoPlanDto> = emptyList(),
+    /** Motivo por el que se usó evaluación estándar en vez de IA (null si se usó IA). Va al final para no desplazar call sites posicionales. */
+    val motivoEvaluacion: String? = null
+)
+
+/** Episodios de una conducta (mirada fuera, toque en la cara, brazos cruzados) durante el video. */
+@Serializable
+data class EpisodiosConductaDto(
+    val cantidad: Int = 0,
+    val tiempoTotalSeg: Double = 0.0,
+    val duracionMaximaSeg: Double = 0.0,
+    val porcentajeTiempo: Double? = null
+)
+
+/** Informe corporal detallado calculado de las ventanas de video (0-100 los promedios). */
+@Serializable
+data class DetalleCorporalDto(
+    val duracionAnalizadaSeg: Double = 0.0,
+    val rostroVisiblePct: Double? = null,
+    val contactoVisualPromedio: Double? = null,
+    val posturaPromedio: Double? = null,
+    val gesticulacionPromedio: Double? = null,
+    val desviosMirada: EpisodiosConductaDto? = null,
+    val toquesCara: EpisodiosConductaDto? = null,
+    val brazosCruzados: EpisodiosConductaDto? = null,
+    val observaciones: List<String> = emptyList()
+)
+
+/** Un paso del plan de estudio detallado (6-8 pasos). */
+@Serializable
+data class PasoPlanDto(
+    val titulo: String,
+    val detalle: String? = null,
+    val recursos: List<String> = emptyList()
 )
 
 data class ReporteEntrevista(
@@ -100,12 +138,18 @@ data class ReporteEntrevista(
     val areasMejora: List<String>,
     val recomendaciones: List<RecomendacionSkill>,
     val resumen: String?,
+    val planEstudio: List<String> = emptyList(),
+    val detalleCorporal: DetalleCorporalDto? = null,
+    val planEstudioDetallado: List<PasoPlanDto> = emptyList(),
     val errorDetalle: String?,
     val modo: ModoEvaluacion,
     val uso: UsoLlm?,
     val intentos: Int,
     val detalles: List<DetalleSkillReporte>,
-    val fecha: Instant
+    val fecha: Instant,
+    /** Motivo por el que se usó evaluación estándar en vez de IA (null si se usó IA). Va al final para no desplazar call sites posicionales. */
+    val motivoEvaluacion: String? = null,
+    val coberturaPct: Double? = null
 )
 
 /** Para el historial: el reporte con los datos de su entrevista. */

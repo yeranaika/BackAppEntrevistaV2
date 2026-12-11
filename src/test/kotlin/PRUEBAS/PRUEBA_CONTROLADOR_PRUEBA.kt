@@ -84,6 +84,19 @@ class PruebaControladorPrueba {
     // ---------- App Android ----------
 
     @Test
+    fun `la app pide la cantidad de preguntas y el backend la respeta`() = testApplication {
+        val sistema = sistemaConBanco()
+        application { sistema.montar(this) }
+        val ana = tokenDe(sistema, "ana@ejemplo.com")
+
+        val pedido = """{"usuarioId":null,"nombreUsuario":"Ana","sector":"mobile","nivel":"jr","metaCargo":"Android Developer","tipoPrueba":"ENT","tipoPruebaEtiqueta":"x","tipo_prueba_etiqueta":"x","cantidadPreguntas":4}"""
+        val creada = enviar("POST", "/api/prueba-practica/front", pedido, ana)
+        assertEquals(HttpStatusCode.Created, creada.status, creada.bodyAsText())
+        val prueba = jsonAndroid.decodeFromString<CrearPruebaApp>(creada.bodyAsText())
+        assertEquals(4, prueba.preguntas.size)
+    }
+
+    @Test
     fun `practica PR de la app - crear, responder con respuestaTexto y ver el resultado`() = testApplication {
         val sistema = sistemaConBanco()
         application { sistema.montar(this) }

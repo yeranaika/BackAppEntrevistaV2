@@ -1,5 +1,6 @@
 package ESQUEMAS
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // Reporte de feedback de la entrevista y progreso por skill (/api/v1).
@@ -43,7 +44,9 @@ data class RespuestaFeedbackPregunta(
     val esCorrecta: Boolean? = null,
     val observacion: String? = null,
     val mejoras: List<String> = emptyList(),
-    val respuestaIdeal: String? = null
+    val respuestaIdeal: String? = null,
+    /** Cita textual de la respuesta que respalda la evaluación (solo IA). */
+    val evidencia: String? = null
 )
 
 @Serializable
@@ -63,15 +66,25 @@ data class RespuestaReporteEntrevista(
     val areasMejora: List<String> = emptyList(),
     val recomendaciones: List<RespuestaRecomendacionSkill> = emptyList(),
     val resumen: String? = null,
+    /** 3-5 pasos de estudio (solo IA; vacío en freemium). */
+    @SerialName("plan_estudio") val planEstudio: List<String> = emptyList(),
+    /** Informe corporal detallado; null si no hubo métricas de video. */
+    val detalleCorporal: MODELOS.DetalleCorporalDto? = null,
+    /** 6-8 pasos de estudio con detalle y recursos. */
+    val planEstudioDetallado: List<MODELOS.PasoPlanDto> = emptyList(),
     /** freemium | ia */
     val modoEvaluacion: String? = null,
+    /** Motivo por el que se usó evaluación estándar en vez de IA (null si se usó IA). */
+    val motivoEvaluacion: String? = null,
     /** Mensaje para el usuario si el reporte terminó con error. */
     val error: String? = null,
     // Sin valor por defecto para que siempre viaje en el JSON (encodeDefaults=false omitiría el false).
     val puedeReintentar: Boolean,
     val skills: List<RespuestaSkillReporte> = emptyList(),
     val preguntas: List<RespuestaFeedbackPregunta> = emptyList(),
-    val fechaGeneracion: String? = null
+    val fechaGeneracion: String? = null,
+    /** Porcentaje real de la sesión con métricas de video (0-100). null si no hubo video. */
+    val coberturaPct: Double? = null
 )
 
 @Serializable

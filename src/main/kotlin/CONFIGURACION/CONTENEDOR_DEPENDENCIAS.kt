@@ -2,6 +2,7 @@ package CONFIGURACION
 
 import INTEGRACIONES.CacheRedis
 import INTEGRACIONES.ClienteMotorVision
+import INTEGRACIONES.PredictorVisionLocal
 import INTEGRACIONES.ClienteCorreoSmtp
 import INTEGRACIONES.ClienteGooglePlay
 import INTEGRACIONES.ClienteGoogleIdentidad
@@ -18,6 +19,7 @@ import INTEGRACIONES.TipoProveedorIa
 import INTEGRACIONES.VerificadorCompraGoogle
 import INTEGRACIONES.VerificadorCompraSimulado
 import INTEGRACIONES.crearClienteHttpLlm
+import SERVICIOS.MotorVision
 import MODELOS.LectorCatalogoExposed
 import MODELOS.RepositorioConsentimientoExposed
 import MODELOS.RepositorioCuentaOAuth
@@ -142,8 +144,13 @@ class ContenedorDependencias(configuracion: ConfiguracionGeneral) : AutoCloseabl
     private val clienteGooglePlay = if (configuracion.googlePlay.esSimulado) null else ClienteGooglePlay(configuracion.googlePlay)
     val verificadorCompras: VerificadorCompraGoogle = clienteGooglePlay ?: VerificadorCompraSimulado()
     val documentosLegales = FuenteDocumentosLegalesArchivo()
-    /** Motor de inferencia de visión en otro proceso (T3.11): el backend no carga el modelo, lo consulta por HTTP. */
-    val clienteMotorVision = ClienteMotorVision(configuracion.motorVision)
+    /** Motor de inferencia de visión: por defecto en otro proceso por HTTP (T3.11); con MOTOR_MODO=local
+     * el modelo ONNX corre dentro del backend (una sola JVM, sin segundo servicio). */
+    val clienteMotorVision: MotorVision = if (configuracion.motorVision.local) {
+        PredictorVisionLocal(CargadorModeloDivlara())
+    } else {
+        ClienteMotorVision(configuracion.motorVision)
+    }
 
     private val clienteHttpLlm = crearClienteHttpLlm()
 
@@ -262,12 +269,18 @@ class ContenedorDependencias(configuracion: ConfiguracionGeneral) : AutoCloseabl
     val evaluadorRespuesta: EvaluadorRespuesta = EvaluadorRespuestaFreemium()
     private val evaluadorEntrevistaGratis = EvaluadorEntrevistaFreemium(evaluadorRespuesta)
     private val evaluadorEntrevistaIa: EvaluadorEntrevista? = when {
-        configuracion.llm.openAiApiKey.isNotBlank() ->
-            EvaluadorEntrevistaIa(proveedoresIa.getValue(TipoProveedorIa.OPENAI), MODELO_OPENAI_POR_DEFECTO, evaluadorEntrevistaGratis)
-        configuracion.llm.anthropicApiKey.isNotBlank() ->
-            EvaluadorEntrevistaIa(proveedoresIa.getValue(TipoProveedorIa.ANTHROPIC), MODELO_ANTHROPIC_POR_DEFECTO, evaluadorEntrevistaGratis)
-        configuracion.llm.mimoApiKey.isNotBlank() ->
-            EvaluadorEntrevistaIa(proveedoresIa.getValue(TipoProveedorIa.MIMO), MODELO_MIMO_POR_DEFECTO, evaluadorEntrevistaGratis)
+        configuracion.llm.openAiApiKey.isNotBlank() -> {
+            val modelo = configuracion.llm.llmModeloEvaluacion.ifEmpty { MODELO_OPENAI_POR_DEFECTO }
+            EvaluadorEntrevistaIa(proveedoresIa.getValue(TipoProveedorIa.OPENAI), modelo, evaluadorEntrevistaGratis)
+        }
+        configuracion.llm.anthropicApiKey.isNotBlank() -> {
+            val modelo = configuracion.llm.llmModeloEvaluacion.ifEmpty { MODELO_ANTHROPIC_POR_DEFECTO }
+            EvaluadorEntrevistaIa(proveedoresIa.getValue(TipoProveedorIa.ANTHROPIC), modelo, evaluadorEntrevistaGratis)
+        }
+        configuracion.llm.mimoApiKey.isNotBlank() -> {
+            val modelo = configuracion.llm.llmModeloEvaluacion.ifEmpty { MODELO_MIMO_POR_DEFECTO }
+            EvaluadorEntrevistaIa(proveedoresIa.getValue(TipoProveedorIa.MIMO), modelo, evaluadorEntrevistaGratis)
+        }
         else -> null
     }
     private val repositorioMetricaVideo = RepositorioMetricaVideoExposed()

@@ -15,6 +15,7 @@ private const val TAMANO_POOL_BD_POR_DEFECTO = 10
 private const val REGISTROS_POR_IP_POR_DEFECTO = 30
 private const val RECUPERACIONES_POR_IP_POR_DEFECTO = 5
 private const val GENERACIONES_IA_POR_IP_POR_DEFECTO = 30
+private const val CANJES_POR_IP_POR_DEFECTO = 10
 private const val MOTOR_ENDPOINT_POR_DEFECTO = "http://localhost:8094/predict"
 private const val MOTOR_TIEMPO_MAXIMO_MS_POR_DEFECTO = 3_000L
 private const val HOST_JSEARCH_POR_DEFECTO = "jsearch.p.rapidapi.com"
@@ -79,7 +80,8 @@ data class ConfiguracionLlm(
     /** Credits por periodo del Token Plan de MiMo (D31); 0 = sin Token Plan (clave de pago por uso o sin MiMo). */
     val mimoTokenPlanCreditos: Long = 0,
     /** Día del mes (1–28, UTC) en que se renueva el Token Plan. */
-    val mimoTokenPlanDiaRenovacion: Int = 1
+    val mimoTokenPlanDiaRenovacion: Int = 1,
+    val llmModeloEvaluacion: String = "mimo-v2.6-pro"
 ) {
     val tieneProveedor: Boolean get() = openAiApiKey.isNotBlank() || anthropicApiKey.isNotBlank() || mimoApiKey.isNotBlank()
 }
@@ -96,7 +98,9 @@ data class ConfiguracionLimites(
     /** Generaciones de preguntas con IA por IP en cada ventana (anti-ráfaga; el gasto lo frena el tope mensual, D23). */
     val generacionesIaPorIp: Int = GENERACIONES_IA_POR_IP_POR_DEFECTO,
     /** Parecido (0 a 1) desde el cual una pregunta generada con IA se descarta por repetir otra; 0 lo apaga (D37). */
-    val umbralSimilitudPreguntas: Double = SERVICIOS.UMBRAL_SIMILITUD_PREGUNTAS_POR_DEFECTO
+    val umbralSimilitudPreguntas: Double = SERVICIOS.UMBRAL_SIMILITUD_PREGUNTAS_POR_DEFECTO,
+    /** Intentos de canje de código de suscripción por IP en cada ventana (E3): frena el adivinamiento. */
+    val canjesPorIp: Int = CANJES_POR_IP_POR_DEFECTO
 ) {
     init {
         cabeceraIpCliente?.let {
@@ -123,7 +127,10 @@ data class ConfiguracionMotorVision(
     /** D47: esperas antes de cada reintento tras enviar el WOL (3 reintentos: 5, 10 y 20 s). */
     val esperasDespertarMs: List<Long> = listOf(5_000L, 10_000L, 20_000L),
     /** D49: proxy SOCKS5 de Tailscale (userspace) para motor y WOL; vacío = conexión directa. */
-    val socksProxy: String = ""
+    val socksProxy: String = "",
+    /** MOTOR_MODO=local: el modelo ONNX corre en la misma JVM que el backend (sin proceso aparte
+     *  ni HTTP interno). Por defecto false: el motor sigue siendo otro proceso consultado por HTTP. */
+    val local: Boolean = false
 ) {
     init {
         require(wolUrl.isEmpty() || Regex("^https?://[^\\s/]+(/.*)?$").matches(wolUrl)) {
@@ -272,13 +279,15 @@ private fun cargarConfiguracion(entorno: ApplicationEnvironment): ConfiguracionG
             evaluacionesIaMensuales = lector.entero("LIMITE_EVALUACIONES_IA_MENSUAL", EVALUACIONES_IA_MENSUALES_POR_DEFECTO).coerceAtLeast(0),
             gastoGeneracionIaMensualUsd = leerTopeGastoUsd(lector.opcional("LIMITE_GASTO_GENERACION_IA_MENSUAL_USD")),
             mimoTokenPlanCreditos = leerCreditosTokenPlan(lector.opcional("MIMO_TOKEN_PLAN_CREDITOS"), lector.opcional("MIMO_API_KEY").orEmpty()),
-            mimoTokenPlanDiaRenovacion = lector.entero("MIMO_TOKEN_PLAN_DIA_RENOVACION", 1).coerceIn(1, 28)
+            mimoTokenPlanDiaRenovacion = lector.entero("MIMO_TOKEN_PLAN_DIA_RENOVACION", 1).coerceIn(1, 28),
+            llmModeloEvaluacion = lector.opcional("LLM_MODELO_EVALUACION").orEmpty()
         ),
         limites = ConfiguracionLimites(
             registrosPorIp = lector.entero("LIMITE_REGISTROS_POR_IP", REGISTROS_POR_IP_POR_DEFECTO),
             recuperacionesPorIp = lector.entero("LIMITE_RECUPERACIONES_POR_IP", RECUPERACIONES_POR_IP_POR_DEFECTO),
             cabeceraIpCliente = lector.opcional("CABECERA_IP_CLIENTE")?.trim()?.takeIf { it.isNotEmpty() },
             generacionesIaPorIp = lector.entero("LIMITE_GENERACIONES_IA_POR_IP", GENERACIONES_IA_POR_IP_POR_DEFECTO).coerceAtLeast(1),
+            canjesPorIp = lector.entero("LIMITE_CANJES_POR_IP", CANJES_POR_IP_POR_DEFECTO).coerceAtLeast(1),
             umbralSimilitudPreguntas = (lector.opcional("UMBRAL_SIMILITUD_PREGUNTAS")?.toDoubleOrNull()
                 ?: SERVICIOS.UMBRAL_SIMILITUD_PREGUNTAS_POR_DEFECTO).coerceIn(0.0, 1.0)
         ),
@@ -287,7 +296,12 @@ private fun cargarConfiguracion(entorno: ApplicationEnvironment): ConfiguracionG
             tiempoMaximoMs = (lector.opcional("MOTOR_TIMEOUT_MS")?.toLongOrNull() ?: MOTOR_TIEMPO_MAXIMO_MS_POR_DEFECTO).coerceIn(100L, 30_000L),
             wolUrl = lector.opcional("WOL_SERVICE_URL")?.trim().orEmpty(),
             wolToken = lector.opcional("WOL_TOKEN")?.trim().orEmpty(),
-            socksProxy = lector.opcional("MOTOR_SOCKS_PROXY")?.trim().orEmpty()
+            socksProxy = lector.opcional("MOTOR_SOCKS_PROXY")?.trim().orEmpty(),
+            local = when (val modo = lector.opcional("MOTOR_MODO", "vision.motorModo")?.trim()?.lowercase().orEmpty()) {
+                "", "http" -> false
+                "local" -> true
+                else -> error("MOTOR_MODO inválido (debe ser local o http): '$modo'")
+            }
         ),
         apagado = ConfiguracionApagado(
             // Entre 0 y 10 minutos: tiene que caber en el tiempo de drenado de Railway (RAILWAY_DEPLOYMENT_DRAINING_SECONDS).
