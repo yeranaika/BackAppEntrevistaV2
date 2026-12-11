@@ -13,6 +13,7 @@ import ESQUEMAS.RespuestaError
 import ESQUEMAS.RespuestaPrediccionVision
 import ESQUEMAS.SolicitudPrediccionVision
 import ESQUEMAS.aVentanaLandmarks
+import SERVICIOS.MotorVision
 import SERVICIOS.PredictorVision
 import SERVICIOS.ValidadorEntradaVision
 import UTILIDADES.PoliticaResiliencia
@@ -84,7 +85,7 @@ class ClienteMotorVision(
     private val config: ConfiguracionMotorVision,
     motor: HttpClientEngine? = null,
     private val reloj: () -> Long = System::currentTimeMillis
-) : PredictorVision, ProveedorEstadoModeloDivlara, AutoCloseable {
+) : MotorVision {
 
     private val log = LoggerFactory.getLogger(ClienteMotorVision::class.java)
 

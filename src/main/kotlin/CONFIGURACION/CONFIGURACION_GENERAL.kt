@@ -127,7 +127,10 @@ data class ConfiguracionMotorVision(
     /** D47: esperas antes de cada reintento tras enviar el WOL (3 reintentos: 5, 10 y 20 s). */
     val esperasDespertarMs: List<Long> = listOf(5_000L, 10_000L, 20_000L),
     /** D49: proxy SOCKS5 de Tailscale (userspace) para motor y WOL; vacío = conexión directa. */
-    val socksProxy: String = ""
+    val socksProxy: String = "",
+    /** MOTOR_MODO=local: el modelo ONNX corre en la misma JVM que el backend (sin proceso aparte
+     *  ni HTTP interno). Por defecto false: el motor sigue siendo otro proceso consultado por HTTP. */
+    val local: Boolean = false
 ) {
     init {
         require(wolUrl.isEmpty() || Regex("^https?://[^\\s/]+(/.*)?$").matches(wolUrl)) {
@@ -293,7 +296,12 @@ private fun cargarConfiguracion(entorno: ApplicationEnvironment): ConfiguracionG
             tiempoMaximoMs = (lector.opcional("MOTOR_TIMEOUT_MS")?.toLongOrNull() ?: MOTOR_TIEMPO_MAXIMO_MS_POR_DEFECTO).coerceIn(100L, 30_000L),
             wolUrl = lector.opcional("WOL_SERVICE_URL")?.trim().orEmpty(),
             wolToken = lector.opcional("WOL_TOKEN")?.trim().orEmpty(),
-            socksProxy = lector.opcional("MOTOR_SOCKS_PROXY")?.trim().orEmpty()
+            socksProxy = lector.opcional("MOTOR_SOCKS_PROXY")?.trim().orEmpty(),
+            local = when (val modo = lector.opcional("MOTOR_MODO", "vision.motorModo")?.trim()?.lowercase().orEmpty()) {
+                "", "http" -> false
+                "local" -> true
+                else -> error("MOTOR_MODO inválido (debe ser local o http): '$modo'")
+            }
         ),
         apagado = ConfiguracionApagado(
             // Entre 0 y 10 minutos: tiene que caber en el tiempo de drenado de Railway (RAILWAY_DEPLOYMENT_DRAINING_SECONDS).
