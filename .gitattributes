@@ -1,0 +1,4 @@
+# Los scripts de shell se ejecutan en Linux (Docker/Railway): siempre con LF, aunque se editen en Windows.
+# Con CRLF el shebang queda como "#!/bin/sh\r" y el contenedor dice "No such file or directory".
+*.sh text eol=lf
+gradlew text eol=lf
