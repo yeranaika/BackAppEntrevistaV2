@@ -293,4 +293,42 @@ class PruebaControladorPregunta {
         assertTrue(pregunta["opciones"]!!.jsonArray.all { it.jsonObject["esCorrecta"] == null })
         assertFalse(enviar("GET", "/api/v1/preguntas?skillId=$skillId", token = usuario).bodyAsText().contains("explicacion"))
     }
+
+    @Test
+    fun `la descarga para el usuario trae el feedback generico pero no la respuesta ideal`() = testApplication {
+        val sistema = sistemaCon()
+        application { sistema.montar(this) }
+        val admin = tokenDe(sistema, "admin@ejemplo.com", ROL_ADMIN)
+        val usuario = tokenDe(sistema, "ana@ejemplo.com")
+        val (_, skillId) = sistema.crearCatalogo()
+
+        val conFeedback = """
+            {"skillId":"$skillId","tipo":"abierta_texto","categoria":"tecnica","nivel":"junior",
+             "enunciado":"Explica qué es una corrutina","respuestaIdeal":"RESPUESTA-IDEAL-SECRETA",
+             "rubrica":{"feedback_generico":{"correcto":"Bien explicado","malo":"Revisa el concepto"}}}
+        """.trimIndent()
+        val id = enviar("POST", base, conFeedback, admin).objeto().texto("id")!!
+        assertEquals(HttpStatusCode.OK, enviar("PATCH", "$base/$id/aprobar", token = admin).status)
+
+        val respuesta = enviar("GET", "/api/v1/preguntas?skillId=$skillId", token = usuario)
+        val pregunta = respuesta.json().jsonArray.single().jsonObject
+        val feedback = pregunta["feedbackGenerico"]!!.jsonObject
+        assertEquals("Bien explicado", feedback.texto("correcto"))
+        assertEquals("Revisa el concepto", feedback.texto("malo"))
+        assertNull(feedback["medio"]?.takeIf { it !is kotlinx.serialization.json.JsonNull })
+        assertFalse(respuesta.bodyAsText().contains("RESPUESTA-IDEAL-SECRETA"))
+    }
+
+    @Test
+    fun `una pregunta sin feedback generico no trae el campo`() = testApplication {
+        val sistema = sistemaCon()
+        application { sistema.montar(this) }
+        val admin = tokenDe(sistema, "admin@ejemplo.com", ROL_ADMIN)
+        val usuario = tokenDe(sistema, "ana@ejemplo.com")
+        val (_, skillId) = sistema.crearCatalogo()
+
+        enviar("POST", base, preguntaOpcionMultiple(skillId), admin)
+        val pregunta = enviar("GET", "/api/v1/preguntas?skillId=$skillId", token = usuario).json().jsonArray.single().jsonObject
+        assertTrue(pregunta["feedbackGenerico"] == null || pregunta["feedbackGenerico"] is kotlinx.serialization.json.JsonNull)
+    }
 }

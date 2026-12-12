@@ -60,7 +60,7 @@ import io.ktor.server.routing.*
  *                                                  (?cargoId=&minimo=1..50, por defecto 5 aprobadas por nivel) (D26)
  *
  * Usuario autenticado:
- * GET    /api/v1/preguntas                        solo aprobadas, sin solución; filtros + cantidad
+ * GET    /api/v1/preguntas                        solo aprobadas, sin solución (con feedbackGenerico si lo tiene); filtros + cantidad
  */
 fun Route.controladorPregunta(
     servicio: ServicioPregunta,
