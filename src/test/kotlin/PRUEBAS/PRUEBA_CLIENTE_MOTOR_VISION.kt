@@ -189,6 +189,34 @@ class PruebaClienteMotorVision {
         }
     }
 
+    private val saludOk = """{"status":"OK","modeloDivlara":{"version":"$VERSION_MODELO_DIVLARA","cargado":true}}"""
+
+    @Test
+    fun `un GET de salud fallido se salva con el reintento y el estado queda cargado`() = runBlocking {
+        val llamadas = AtomicInteger()
+        cliente { if (llamadas.incrementAndGet() == 1) json(HttpStatusCode.InternalServerError, "{}") else json(HttpStatusCode.OK, saludOk) }.use { motor ->
+            motor.estado() // dispara el refresco en segundo plano
+            val limite = System.currentTimeMillis() + 5_000
+            while (llamadas.get() < 2 && System.currentTimeMillis() < limite) delay(20)
+            delay(100)
+            assertTrue(motor.estado().cargado)
+            assertEquals(2, llamadas.get())
+        }
+    }
+
+    @Test
+    fun `si fallan todos los intentos de salud el estado es MOTOR_NO_DISPONIBLE`() = runBlocking {
+        val llamadas = AtomicInteger()
+        cliente { llamadas.incrementAndGet(); json(HttpStatusCode.InternalServerError, "{}") }.use { motor ->
+            motor.estado()
+            val limite = System.currentTimeMillis() + 5_000
+            while (llamadas.get() < 3 && System.currentTimeMillis() < limite) delay(20)
+            delay(100)
+            assertEquals(3, llamadas.get())
+            assertEquals(CODIGO_MOTOR_NO_DISPONIBLE, motor.estado().error)
+        }
+    }
+
     @Test
     fun `propaga los campos aditivos de desagregacion mano_cara desde el motor`() = runBlocking {
         val cuerpoConManoCara =

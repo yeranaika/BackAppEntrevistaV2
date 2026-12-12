@@ -68,15 +68,23 @@ data class RespuestaReporteEntrevista(
     val resumen: String? = null,
     /** 3-5 pasos de estudio (solo IA; vacío en freemium). */
     @SerialName("plan_estudio") val planEstudio: List<String> = emptyList(),
+    /** Informe corporal detallado; null si no hubo métricas de video. */
+    val detalleCorporal: MODELOS.DetalleCorporalDto? = null,
+    /** 6-8 pasos de estudio con detalle y recursos. */
+    val planEstudioDetallado: List<MODELOS.PasoPlanDto> = emptyList(),
     /** freemium | ia */
     val modoEvaluacion: String? = null,
+    /** Motivo por el que se usó evaluación estándar en vez de IA (null si se usó IA). */
+    val motivoEvaluacion: String? = null,
     /** Mensaje para el usuario si el reporte terminó con error. */
     val error: String? = null,
     // Sin valor por defecto para que siempre viaje en el JSON (encodeDefaults=false omitiría el false).
     val puedeReintentar: Boolean,
     val skills: List<RespuestaSkillReporte> = emptyList(),
     val preguntas: List<RespuestaFeedbackPregunta> = emptyList(),
-    val fechaGeneracion: String? = null
+    val fechaGeneracion: String? = null,
+    /** Porcentaje real de la sesión con métricas de video (0-100). null si no hubo video. */
+    val coberturaPct: Double? = null
 )
 
 @Serializable

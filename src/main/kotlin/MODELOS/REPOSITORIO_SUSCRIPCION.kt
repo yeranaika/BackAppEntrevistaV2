@@ -46,6 +46,17 @@ data class CodigoSuscripcion(
     val tipoLicencia: String
 )
 
+/** Fila completa para el listado admin (GET /billing/admin/codes): lo que muestra el panel. */
+data class CodigoAdmin(
+    val codigo: String,
+    val etiqueta: String?,
+    val creacion: Instant,
+    val expiracion: Instant?,
+    val maxUsos: Int,
+    val usosRealizados: Int,
+    val activo: Boolean
+)
+
 data class NuevoCodigo(
     val codigo: String,
     val etiqueta: String?,
@@ -65,6 +76,9 @@ interface RepositorioSuscripcion {
     suspend fun registrarCompraGoogle(usuarioId: UUID, plan: String, expiracion: Instant?, hashToken: String)
 
     suspend fun crearCodigo(nuevo: NuevoCodigo): CodigoSuscripcion
+
+    /** Todos los códigos emitidos, del más reciente al más antiguo: el panel los lista para que no se pierdan. */
+    suspend fun listarCodigos(): List<CodigoAdmin>
 
     /**
      * Canjea el código si sigue vigente y con usos disponibles, y suma sus días al plan premium.
@@ -123,6 +137,22 @@ class RepositorioSuscripcionExposed : RepositorioSuscripcion {
             it[activo] = true
         }
         CodigoSuscripcion(nuevo.codigo, nuevo.expiracion, nuevo.maxUsos, nuevo.tipoLicencia)
+    }
+
+    override suspend fun listarCodigos(): List<CodigoAdmin> = transaccion {
+        TablaCodigoSuscripcion.selectAll()
+            .orderBy(TablaCodigoSuscripcion.fechaCreacion to SortOrder.DESC)
+            .map {
+                CodigoAdmin(
+                    codigo = it[TablaCodigoSuscripcion.codigo],
+                    etiqueta = it[TablaCodigoSuscripcion.etiqueta],
+                    creacion = it[TablaCodigoSuscripcion.fechaCreacion],
+                    expiracion = it[TablaCodigoSuscripcion.fechaExpiracion],
+                    maxUsos = it[TablaCodigoSuscripcion.maxUsos],
+                    usosRealizados = it[TablaCodigoSuscripcion.usosRealizados],
+                    activo = it[TablaCodigoSuscripcion.activo]
+                )
+            }
     }
 
     override suspend fun canjearCodigo(usuarioId: UUID, codigo: String, ahora: Instant): Boolean = transaccion {

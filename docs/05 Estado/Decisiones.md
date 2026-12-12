@@ -789,3 +789,12 @@ Relacionado: [[Arquitectura general]] · [[Estado del proyecto]]
 - **Pruebas:** `PruebaProxySocksMotor` (directa por defecto, engine OkHttp con `socks5://` válido, `http://` rechazado
   por la configuración).
 
+
+## D50 · Reportes históricos con cálculo corporal anterior: marcar versión sin recalcular (2026-12-04)
+- **Contexto:** `TablaReporteEntrevista.detalleCorporal` (`src/main/kotlin/MODELOS/TABLA_REPORTE.kt`) persiste `DetalleCorporalDto` como JSONB y `RepositorioReporteExposed.aReporte()` (`src/main/kotlin/MODELOS/REPOSITORIO_REPORTE.kt`) lo lee tal cual sin recalcular. Los reportes generados antes de las correcciones de cadencia y umbrales (S1/S2) guardaron duraciones y conteos inflados en `detalle_corporal`.
+- **Decisión (Opción B):** no se recalculan los reportes históricos. Se agrega `migrations/032_version_calculo_reporte.sql`, que añade la columna `version_calculo SMALLINT NOT NULL DEFAULT 1` a `reporte_entrevista` (marcando los reportes existentes como versión `1`), cambia el valor por defecto a `2` para los reportes nuevos y antepone en `detalle_corporal->'observaciones'` el aviso `"Reporte generado con una versión anterior del cálculo corporal; las duraciones y conteos pueden diferir de la versión actual."` en las filas con `version_calculo = 1` y `detalle_corporal IS NOT NULL`.
+- **Por qué no recalcular (Opción A):**
+  1. Las métricas crudas (`metrica_video`) pueden haber sido purgadas por el usuario (borrado biométrico o retiro del permiso de cámara, D38), por lo que no están garantizadas para todos los reportes históricos.
+  2. Replicar `CALCULADORA_DETALLE_CORPORAL.kt` (mediana de cadencia, detección de huecos, umbrales y rachas por gesto, formateo de observaciones) en SQL duplicaría lógica de negocio fuera de Kotlin y no corregiría `resumen_ia`, `fortalezas`, `areas_mejora` ni `plan_estudio_detallado` ya redactados (incluso por LLM) sobre los valores anteriores.
+  3. `TABLA_REPORTE.kt` deserializa `detalle_corporal` con el `Json` por defecto de `kotlinx.serialization` (`ignoreUnknownKeys = false`), por lo que inyectar una clave nueva dentro del JSONB rompería la lectura; usar la columna `version_calculo` más el arreglo existente `detalle_corporal.observaciones` mantiene compatibilidad total sin tocar `TABLA_REPORTE.kt`, `REPOSITORIO_REPORTE.kt` ni el contrato Android.
+- **Migración:** `migrations/032_version_calculo_reporte.sql` (idempotente; no ejecutada contra BD en esta tarea).

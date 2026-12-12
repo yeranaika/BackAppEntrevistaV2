@@ -94,7 +94,22 @@ class PruebaServicioSuscripcion {
         fallaCon<ErrorValidacion>("duracion_requerida") { servicio.crearCodigo(SolicitudCrearCodigo(0, tipoLicencia = "PROM")) }
         fallaCon<ErrorValidacion>("max_usos_invalido") { servicio.crearCodigo(SolicitudCrearCodigo(30, maxUsos = 0, tipoLicencia = "PROM")) }
         fallaCon<ErrorValidacion>("expiracion_invalida") { servicio.crearCodigo(SolicitudCrearCodigo(30, tipoLicencia = "PROM", expiracion = "mañana")) }
-        assertTrue(codigo().matches(Regex("^PROM-[A-Z2-9]{8}$")))
+        assertTrue(codigo().matches(Regex("^PROM-[A-Z2-9]{12}$")))
+    }
+
+    @Test
+    fun `el listado admin trae todos los codigos con sus usos y estado`() = runBlocking<Unit> {
+        val uno = codigo(dias = 30, maxUsos = 2)
+        val dos = codigo(dias = 10)
+        val listado = servicio.listarCodigos()
+
+        assertTrue(listado.any { it.codigo == uno && it.maxUsos == 2 && it.usosRealizados == 0 && it.activo })
+        assertTrue(listado.any { it.codigo == dos && it.usosRealizados == 0 && it.activo })
+        assertEquals(listado.map { it.codigo }, listado.sortedByDescending { it.creacion }.map { it.codigo },
+            "el panel espera los más recientes primero")
+
+        servicio.canjearCodigo(nuevoUsuario("ana@ejemplo.com"), uno)
+        assertEquals(1, servicio.listarCodigos().single { it.codigo == uno }.usosRealizados)
     }
 
     // ---------- Google Play ----------

@@ -745,6 +745,11 @@ CREATE TABLE IF NOT EXISTS reporte_entrevista (
     recomendaciones_skills    JSONB        NOT NULL DEFAULT '[]',
     -- Plan de estudio de 3-5 pasos (solo evaluación IA). BD existente: ALTER TABLE reporte_entrevista ADD COLUMN IF NOT EXISTS plan_estudio JSONB NOT NULL DEFAULT '[]';
     plan_estudio              JSONB        NOT NULL DEFAULT '[]',
+    -- Informe corporal detallado (NULL = sin video) y plan de estudio de 6-8 pasos. BD existente:
+    -- ALTER TABLE reporte_entrevista ADD COLUMN IF NOT EXISTS detalle_corporal JSONB;
+    -- ALTER TABLE reporte_entrevista ADD COLUMN IF NOT EXISTS plan_estudio_detallado JSONB NOT NULL DEFAULT '[]';
+    detalle_corporal          JSONB,
+    plan_estudio_detallado    JSONB        NOT NULL DEFAULT '[]',
     -- Resumen narrativo generado por el LLM (párrafo de 3-5 líneas)
     resumen_ia                TEXT,
     -- 'generando' | 'listo' | 'error'

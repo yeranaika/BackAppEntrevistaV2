@@ -1,6 +1,7 @@
 package VISTAS
 
 import ESQUEMAS.RespuestaOpcion
+import ESQUEMAS.RespuestaFeedbackGenericoPublico
 import ESQUEMAS.RespuestaOpcionPublica
 import ESQUEMAS.RespuestaPaginaPreguntas
 import ESQUEMAS.RespuestaPregunta
@@ -12,6 +13,7 @@ import ESQUEMAS.RespuestaPreguntaDescartada
 import ESQUEMAS.RespuestaPreguntaEnGrupo
 import ESQUEMAS.RespuestaPreguntaSimilar
 import MODELOS.EstadoPregunta
+import MODELOS.feedbackGenericoDe
 import MODELOS.GrupoPreguntasSimilares
 import MODELOS.PreguntaSimilar
 import SERVICIOS.PreguntaDescartada
@@ -65,7 +67,10 @@ fun Pregunta.aRespuestaPublica() = RespuestaPreguntaPublica(
     categoria = categoria.valorBd,
     nivel = nivel.valorBd,
     enunciado = enunciado,
-    opciones = opciones.map { RespuestaOpcionPublica(it.id.toString(), it.texto, it.orden) }
+    opciones = opciones.map { RespuestaOpcionPublica(it.id.toString(), it.texto, it.orden) },
+    // Solo el feedback genérico, que no revela la respuesta: la respuesta ideal y la opción correcta siguen sin salir.
+    feedbackGenerico = feedbackGenericoDe(rubrica).takeUnless { it.vacio }
+        ?.let { RespuestaFeedbackGenericoPublico(it.correcto, it.medio, it.malo) }
 )
 
 /** Para revisar sin conexión (T3.13): ESTA vista sí lleva la respuesta ideal y la rúbrica, porque la revisión se hace en el teléfono. */

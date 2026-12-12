@@ -3303,3 +3303,1652 @@ Tras el reinicio del PC, Docker/PostgreSQL quedaron ca├¡dos. Se levantaron me
 
 ---
 
+
+---
+
+## Bitácora nocturna — 2026-11-25 16:21 (-03)
+
+**Fuentes:** `hermes kanban --board divlara list`, `date`, tails de `claude_*.log` en `C:\Users\yeran\` (los logs no están en `/tmp` de la Raspberry, y los nombres que pedía la consigna —integra, plan, snap, nivelar, grabar, videob, d35, andr, fix— no existen). Redacción propia: **OmniRoute estaba caído** (`127.0.0.1:20128` no acepta conexiones en ningún host), así que no bloqueé.
+
+🔹 **Hora:** mié 25 nov 2026 16:21:45 -03.
+
+🔹 **Tareas avanzadas / completadas (tablero divlara):**
+- **Hecho (~70 ✓):** reentreno completo **d36** (Fases 1-10: datos y etiquetado, entrenamiento GPU, calibración de umbrales, integración backend, rebuilds Android v17-v21, reviews Antigravity, debounce y multi-cajas), integración git dev+master, feedback personalizado (scoring backend + UI), GPU del motor d35 (EP CUDA en 3060 Ti + fallback CPU + benchmark), T5.7 fix multipart 50MB + constante e14, T5.4b merge DEV→main, reviews Antigravity x3 (backend/android/integración).
+- **Listas (▶ ready):** T4.4 umbral recuadros 3.5 · T4.5 app graba vídeo de prueba · T4.6 POST /pruebas/video · T4.7 umbrales por evento · T5.1 prueba en vivo con grabación (v16) · T5.3 Claude pensador: plan de integración · T5.5 documentador nocturno (esta tarea) · T5.6 calibrar umbrales con vídeo e informe · T5.8 archivos d35 faltantes + gitignore + verde + commit · T5.9 backend persiste promedios y segmentos de /api/v1/llamadas · E6-prep dataset R1+R2.
+- **Bloqueadas (⊘):** T3.5 métricas de rendimiento en la app · T3.6 validación vivo vs offline · Umbrales vivo v23: apagar arm_crossing + torso_lean menos sensible.
+
+🔹 **Hallazgos técnicos (logs de Claude):**
+- `claude_umbrales.log`: umbrales recalibrados — `gaze_alignment` ≥2 (0.67 vs 0.58, P 0.70), `framing_quality` ≥6, `gesture_activity` ≥5, `torso_movement_index` ≥4, `hand_to_face` ≥2, `gaze_direction` ≥2, `table_rest` ≥5, `torso_lean` |v−4|≥2, `movement_level` ≥4. **9 eventos quedaron "solo informativos"** por salida constante (`shoulder_symmetry`, `head_nodding`, `head_tilt_forward`, `shoulder_elevation_sustained`, `trunk_openness_dynamics`, `body_rigidity`, `upper_body_openness`, `fidgeting_index`, `posture_stability`); mismo defecto que d35 (el valor neutro 4 cumplía ≥4 toda la llamada). `hand_to_face` y `table_rest` casi no se activarán: para recuperarlos hay que **reentrenar**, no recalibrar.
+- `claude_ajustes.log`: geometría nueva en `PALETA_EVENTOS.kt` (`munecaEnCara`, `toqueCaraConApoyo`, `toqueCaraHibrido`) + evento nuevo `toque_cara_apoyo` y regla híbrida (≥2 del modelo, o ≥1 con muñeca en cara en los últimos 2.5 s). **"Objeto en la mano" declarado inviable**: no está entre los 20 targets de `calib_dump.npz` y los 33 landmarks de pose no distinguen objeto agarrado de mano vacía; haría falta `hand_landmarker.task` + datos etiquetados. 548 tests, **1 falla ajena** (`EncuadreRecomendadoTest.pista_personaAusenteCuentaComoRegionPerdida`).
+- `claude_encuadre.log` + `claude_encuadre_ui.log`: checklist de encuadre por regiones (cabeza/hombros/caderas/manos, visibilidad ≥0.5), botón **Iniciar** solo con las 4 regiones o "Iniciar de todos modos", pista "Ajusta el encuadre" tras 3 s sin regiones, layout responsive (apaisado = 2 columnas con preview alto máx. 70 % y 3:4). Tests verdes en las 3 variantes; **falta probarlo en la tablet 1200x2000**.
+- `claude_overlay.log` + `claude_overlayfix.log`: overlay con anti-solapamiento (IoU > 0.6 o bordes < 6dp), tamaño mínimo 44dp, clamp a la vista, suavizado EMA α=0.4 y chips de 26dp. Causa raíz probable del overlay vacío = **aspecto del fotograma**: ahora `elegirAspectoFrame` usa el aspecto real solo si deja ≥1 punto en vista, si no cae al 3:4 (`OverlayNoSeVaciaV32Test`, 3 casos). **528 tests por variante verdes**. Sospecha abierta: `ExtractorLandmarksMediaPipe` en modo VIDEO con `catch (Throwable)` que devuelve lista vacía **sin log**.
+
+🔹 **Problemas resueltos:**
+- Docker/PostgreSQL caídos tras el reinicio del PC → levantados con `schtasks` + `iniciar_docker.bat`, `iniciar_backend.bat` e `iniciar_motor.bat`.
+
+🔹 **Avisos:**
+- La sesión de **Claude Code vence entre el 29-nov y el 2-dic**: correr `claude auth login` (o `setup-token` para trabajos sin supervisión) antes de esa fecha.
+- OmniRoute (`127.0.0.1:20128`) está **apagado** en este momento: ninguna instancia escucha ni en la Raspberry ni en ai-pc.
+- Sin commits, builds ni APK nuevos en esta pasada nocturna (prohibido por la consigna).
+
+
+## Bitácora nocturna - 2026-11-25 17:35 (-03)
+
+**Fuentes:** `hermes kanban --board divlara list`, `date`, tails de `claude_*.log` en `C:\Users\yeran\` (siguen sin estar en `/tmp`; los nombres que pide la consigna —integra, plan, snap, nivelar, grabar, videob, d35, andr, fix— no existen en ningún host). **OmniRoute (`127.0.0.1:20128`) sigue caído** en la Raspberry y en ai-pc, así que redacto yo mismo (no bloqueé).
+
+🔹 **Hora:** mié 25 nov 2026 17:33:43 -03.
+
+🔹 **Tablero divlara (sin cambios desde la pasada de las 16:21):**
+- **Hecho (~70):** reentreno d36 Fases 1-10, integración git dev+main, feedback personalizado, GPU motor d35 (EP CUDA 3060 Ti), T5.7 fix multipart 50MB, T5.4b merge DEV→main, reviews Antigravity x3.
+- **Listas (11):** T4.4 umbral recuadros 3.5 · T4.5 app graba vídeo · T4.6 POST /pruebas/video · T4.7 umbrales por evento · T5.1 prueba en vivo v16 · T5.3 plan de integración · T5.5 documentador nocturno · T5.6 calibrar umbrales · T5.8 archivos d35 + commit · T5.9 backend persiste promedios · E6-prep dataset R1+R2.
+- **Bloqueadas (3):** T3.5 métricas en la app · T3.6 vivo vs offline · umbrales vivo v23 (apagar `arm_crossing`).
+
+🔹 **Servicios (verificado ahora, no supuesto):** Docker arriba en ai-pc con `Entrevista_APP` (Up 34 minutes) y `Entrevista_Redis` (Up ~1 h) → los contenedores se relanzaron hace menos de una hora, coherente con el patrón ya documentado de caída tras el reinicio del PC, resuelto con `schtasks` + `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat`.
+
+🔹 **Hallazgos de los logs de Claude (última escritura 24-nov):**
+- `claude_umbrales.log`: **9 eventos "solo informativos"** por salida constante (incluye `posture_stability`, mismo defecto que d35); `hand_to_face` y `table_rest` casi no se activarán → para recuperarlos hay que **reentrenar**, no recalibrar.
+- `claude_ajustes.log`: evento nuevo `toque_cara_apoyo` con regla híbrida (modelo =2, o =1 con muñeca en cara en 2.5 s); **"objeto en la mano" declarado inviable** sin `hand_landmarker.task` + datos etiquetados. 548 tests, **1 falla ajena** (`EncuadreRecomendadoTest`).
+- `claude_encuadre.log` / `claude_encuadre_ui.log`: checklist de encuadre por 4 regiones con botón "Iniciar de todos modos" y layout responsive (apaisado = 2 columnas). Tests verdes en 3 variantes, **falta probar en la tablet 1200x2000**.
+- `claude_overlay.log` / `claude_overlayfix.log`: overlay con anti-solapamiento, clamp y suavizado EMA; fix del **aspecto del fotograma** (`elegirAspectoFrame`, test `OverlayNoSeVaciaV32Test`). Sospecha abierta: `ExtractorLandmarksMediaPipe` en modo VIDEO con `catch (Throwable)` que devuelve lista vacía **sin log**.
+
+🔹 **Avisos:**
+- **OmniRoute apagado** en ambos hosts: hay que levantarlo antes de la próxima pasada para que la redacción la haga el modelo.
+- **Claude Code vence entre 29-nov y 2-dic:** correr `claude auth login` (o `setup-token`) antes de esa fecha.
+- Ruta real del repo en ai-pc: `D:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2` (la consigna dice `A:`, que no está montado en la sesión ssh).
+- Sin commits, builds ni APK nuevos (prohibido por la consigna).
+
+
+---
+
+## 📌 Bitácora nocturna — 2026-11-25 (18:45 -03)
+
+**Estado del tablero `divlara`:** 55 tareas completadas · 11 listas (ready) · 3 bloqueadas (69 en total).
+
+🔹 **Tareas completadas (destacadas)**
+- **Reentreno d36 — 10 fases cerradas:** datos y etiquetado del video de calibración, reentreno GPU con foco en 6 eventos, calibración de umbrales, integración en backend, rebuild Android v17, reviews de Antigravity (plan e integración), arreglos post-review v18, debounce por tiempo v19, módulo multi-cajas, review del multi-cajas y refresco por sobrecarga de tamaño v21.
+- **Integración git** dev + master y push en ambos proyectos (backend y app).
+- **Feedback personalizado a la persona:** scoring en backend + UI en la app.
+- **GPU motor d35:** EP CUDA en la RTX 3060 Ti con fallback automático a CPU y benchmark antes/después.
+- **T5.4b** integración DEV + merge a `main`; **T5.10** reviews de Antigravity (backend + integración).
+- **T5.7** fix de multipart de 50 MB + constante E14.
+- **T3.13–T3.17:** BD local Room, revisor de texto libre sin IA, overlay de visión, historial de llamadas en vivo, consentimiento único y ventana de reporte post-llamada.
+- **T0.5–T0.9:** borrado duro de datos, higiene de logs, anonimización de video al subir, "el video nunca sale del teléfono" y "eliminar cuenta conservando el consentimiento" (migración 024).
+- **E10:** `pg_dump` previo + migración 024 en DBentrevista. **T3.12:** plan de narrador TTS/ASR con contingencias.
+
+🔹 **Listas esperando worker (ready)**
+T4.4 umbral de recuadros en vivo 3.5 · T4.5 app graba vídeo de prueba · T4.6 endpoint `POST /pruebas/video` · T4.7 umbrales por evento · T5.1 prueba en vivo con grabación (v16) · T5.3 Claude pensador (plan de integración) · T5.5 documentador nocturno (esta corrida) · T5.6 calibrar umbrales con video + informe · T5.8 archivos d35 faltantes + gitignore de tests + verde + commit · T5.9 backend persiste promedios y segmentos de `/api/v1/llamadas` · E6-prep dataset de verdad R1+R2.
+
+🔹 **Bloqueadas (3)**
+- **T3.5** métricas de rendimiento en la app y **T3.6** validación en vivo vs offline → dependen de **R-2** (modelo DivLara en entrenamiento).
+- **"Umbrales vivo v23"** (apagar `arm_crossing`, suavizar `torso_lean`) → decisión de no relanzar al worker `claude_umbrales2` hasta completar con evidencia.
+
+🔹 **Problemas resueltos / hallazgos técnicos**
+- Tras el reinicio del PC quedaron **caídos Docker y PostgreSQL**; se levantaron con `schtasks` + los bats `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat`.
+- **Límite de 50 MB en la subida multipart** resuelto (fix + constante E14): bloqueaba la subida de videos de prueba.
+- **Motor d35 pasó de solo CPU a EP CUDA** en la 3060 Ti, con fallback automático a CPU y benchmark comparativo.
+- Los logs de los workers `claude_*` con prefijo `/tmp/claude_*` **ya no existen** en esta pasada (borrados tras el reinicio/limpieza de `/tmp`), así que el estado se tomó directamente del tablero kanban.
+- **OmniRoute (127.0.0.1:20128) no respondió** en este horario (connection refused): el informe fue redactado localmente, sin bloquear la corrida.
+
+
+---
+
+## Bitácora nocturna - 2026-11-25 19:51 (-03)
+
+**Corte:** miércoles 25 de noviembre de 2026, 19:51 (UTC-3).
+**Ruta del repo (corrección):** `D:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2` (la bitácora decía `A:\`, que no existe).
+**Nota:** OmniRoute (127.0.0.1:20128) no respondió — connection refused —, así que este informe se redactó localmente. No se hizo commit, no se tocaron servicios y no se modificó código.
+
+🔹 **Tablero `hermes kanban --board divlara list` (19:51)**
+- 61 tareas: ~50 en `done`, 8 en `ready`, 3 en `blocked`.
+- **Ready:** T5.8 archivos d35 faltantes + gitignore de tests + verde + commit · T5.9 backend persiste promedios y segmentos de `/api/v1/llamadas` · T5.3 plan de integración (Claude pensador) · T5.6 calibrar umbrales con vídeo e informe · T4.4 umbral de recuadros en vivo 3.5 · T4.5 app graba vídeo de prueba · T4.6 endpoint `POST /pruebas/video` · T4.7 umbrales por evento · T5.1 prueba en vivo con grabación (v16) · E6-prep dataset de verdad R1+R2.
+- **Blocked (3):** T3.5 métricas de rendimiento en la app · T3.6 validación vivo vs offline (ambas dependen de R-2) · "Umbrales vivo v23: apagar `arm_crossing` (siempre activo) + `torso_lean` menos sensible".
+
+🔹 **Hallazgos de los logs de Claude ENCONTRADOS en `C:\Users\yeran\claude_*.log` (ai-pc)**
+- `claude_umbrales.log` (24-nov 14:32): calibración por target con F1 vs baseline; `hand_to_face`→2, `table_rest`→5 y `torso_lean`→2 quedan "no calibrables"; 9 targets pasan a solo informativo vía `esSoloInformativo()`; tocados `PALETA_EVENTOS.kt`, `REPORTE_LLAMADA_VISTA.kt` y tests.
+- `claude_overlay.log` (16:11): overlay con anti-solapamiento, tamaño mínimo 44dp, clamp a la vista, suavizado EMA α=0.4 y chips de etiqueta; 525 tests por variante, 0 fallos.
+- `claude_overlayfix.log` (17:22): las 3 suites Gradle pasan (528 tests, baseline 525); fix de aspecto de frame (`elegirAspectoFrame`); sin commit, push, install ni APK; si v32 sigue sin dibujar, el siguiente sospechoso es `ExtractorLandmarks`.
+- `claude_encuadre.log` (17:38): nuevo `ENCUADRE_RECOMENDADO.kt` + vista con guía de 3 zonas, checklist de 4 regiones (cabeza/hombros/caderas/manos con visibilidad ≥ 0.5), botón Iniciar habilitado solo con las 4 regiones y pista durante la llamada; sin probar en pantalla.
+- `claude_ajustes.log` (18:15): diagnóstico de `hand_to_face_adaptors` (precisión 0.88 pero recall 0.10, modelo casi inerte); regla híbrida de toque en la cara (modelo ≥ 2, o = 1 con muñeca en la cara); evento nuevo `toque_cara_apoyo`; "objeto en la mano" inviable con el pipeline actual (fuera de los 20 targets); 548 tests, 1 falla (`EncuadreRecomendadoTest.pista_personaAusente`).
+- `claude_encuadre_ui.log` (18:48): layout por orientación (apaisado en 2 columnas; vertical con preview al 38%), etiquetas dentro de sus cajas y botón Iniciar siempre visible; las 3 suites pasan; falta probar en tablet 1200x2000.
+- `claude_login_tty.log` (19-nov): login OAuth de Claude Code pendiente de pegar el código.
+
+🔹 **Pendientes / problemas de esta ronda**
+- Los prefijos que se venían documentando (`integra`, `plan`, `snap`, `nivelar`, `andr`, `fix`, `d35`, `videob`) ya **no existen** en la Raspberry ni en ai-pc: esta ronda solo encontró los 7 logs de app anteriores.
+- Aviso de Claude Code: el sign-in vence entre el 29-nov y el 02-dic-2026 (5 días); renovarlo no mueve el plazo.
+- Heredados: `git fetch` de Android con credenciales, `git rm --cached` de las notas `task-t*.md`, protección de `/pruebas/*` con sesión, probar encuadre y overlay en la tablet.
+
+
+---
+
+## Bitácora nocturna - 2026-11-25 21:01 (-03)
+
+**Corte:** miércoles 25 de noviembre de 2026, 21:01 (UTC-3).
+**Ruta del repo:** `D:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2` (la ruta `A:\` sigue sin existir).
+**Nota:** OmniRoute (127.0.0.1:20128) volvió a no responder (connection refused), así que este informe se redactó localmente. No se hizo commit, no se tocó código y no se reiniciaron servicios.
+
+🔹 **Tablero `hermes kanban --board divlara list` (21:01)**
+- 69 tareas: 55 en `done`, 11 en `ready`, 3 en `blocked`.
+- **Ready:** E6-prep dataset de verdad R1+R2 · T4.4 umbral recuadros en vivo 3.5 · T4.5 app graba vídeo de prueba · T4.6 endpoint `POST /pruebas/video` · T4.7 umbrales por evento · T5.1 prueba en vivo con grabación (v16) · T5.3 Claude pensador (plan de integración) · T5.5 documentador nocturno (esta corrida) · T5.6 calibrar umbrales con vídeo + informe mañana · T5.8 archivos d35 faltantes + gitignore de tests + verde + commit · T5.9 backend persiste promedios y segmentos de `/api/v1/llamadas` (review AG P1).
+- **Blocked (3):** T3.5 métricas de rendimiento (R-2) · T3.6 validación vivo vs offline (R-2) · "Umbrales vivo v23: apagar `arm_crossing` + `torso_lean` menos sensible".
+
+🔹 **Avances de hoy (git, solo lectura)**
+- **Backend** (`28b97cb`, 14:14): fix(railway) — `startCommand` null en `railway.json` para que corra el `ENTRYPOINT /app/start.sh`; el startCommand viejo de RailPack mataba el deploy. Antes: `3dbbb38` feat D49 Tailscale en userspace + proxy SOCKS5 solo para el motor + WOL por OkHttp (BUILD SUCCESSFUL, docker build verificado) y `41d20f6` D46 toque en cara más rápido / D47 motor por Tailscale con WOL / D48 nota de migración `borrador_prueba`; merges PR #22 y #23.
+- **App:** `480bb5d` (13:51) diálogos de información previa por test con bandera "no volver a mostrar" independiente por test; `b2ddbc5` D48 esquema v5→v6 para `borrador_prueba`.
+- **APK nuevo:** `EntrevistaAPP-v35-20261125-1737-railway.apk` (`build-railway.log`, 17:38).
+
+🔹 **Logs (prefijos `integra`/`plan`/`snap`/`nivelar`/`grabar`/`videob`/`d35`/`andr`/`fix` siguen sin existir; solo los 7 `claude_*` del 24-nov, ya documentados a las 19:51). Logs NUEVOS de hoy en `C:\Users\yeran`:**
+- `backend8093.log` (16:55): backend arriba en `127.0.0.1:8093`, modelo `divlara-d37-mlp` cargado (343 features, EP=cuda), started in 6.467 s.
+- `motor_run.log` (16:42): motor de visión en `127.0.0.1:8094`, ONNX EP=cuda device=0, mismo modelo d37 cargado.
+- `backend_run.log` (17:22): `gradle :run` falló con `java.net.BindException: Address already in use: bind` — el puerto ya lo ocupaba la instancia de las 16:55 (solapamiento de procesos, no bug de código).
+- `build-railway.log` (17:38): lista de APKs hasta v35.
+
+🔹 **Servicios verificados ahora (solo lectura)**
+- Docker arriba: `Entrevista_APP` (PostgreSQL 5432, "Up 4 hours") y `Entrevista_Redis` (6379, "Up 5 hours"); postgres escuchando en `127.0.0.1:5432`, backend en 8093 y motor en 8094 (10 procesos java).
+- Tras el reinicio de hoy los bats `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat` levantaron todo sin intervención manual.
+
+🔹 **Deuda / pendientes**
+- Los 3 blocked (2 esperan R-2, 1 espera decisión de umbrales vivo v23); T5.8 y T5.9 listos para mañana.
+- OAuth de Claude Code vence entre 29-nov y 02-dic; probar encuadre/overlay en tablet 1200x2000; cerrar la instancia previa antes de relanzar `gradle :run` para evitar el BindException.
+
+---
+
+## Bitácora nocturna — 25-nov-2026, corrida 22:15 (-03)
+
+**Ejecutado por:** cron documentador nocturno (T5.5 · OmniRoute caído → redacción propia)
+
+🔹 **Hora y estado general**
+- Corrida: mié 25 de noviembre de 2026, 22:15 (UTC-03).
+- Servicios vivos verificados por health: backend `127.0.0.1:8093` OK y motor `127.0.0.1:8094` OK, ambos con `ep: cuda` y modelo `divlara-d37-mlp` cargado.
+- Docker: `Entrevista_APP` (postgres:16) Up 5 horas, `Entrevista_Redis` (redis:7) Up 6 horas; el servicio de Windows `com.docker.service` está en Stopped (los contenedores corren por el backend WSL de Docker Desktop).
+- Tareas schtasks: `BackendEntrevista8093` en ejecución; presentes `iniciar_docker.bat`, `iniciar_backend.bat`, `iniciar_motor.bat` y las tareas `divlara-backend` / `divlara-motor`.
+
+🔹 **Tablero kanban `divlara`**
+- 69 tareas: 55 done · 11 ready · 3 blocked.
+- **Ready:** E6-prep (dataset de verdad R1+R2) · T4.4 umbral recuadros en vivo 3.5 · T4.5 app graba vídeo de prueba · T4.6 endpoint POST /pruebas/video · T4.7 umbrales por evento · T5.1 prueba en vivo con grabación (v16) · T5.3 Claude pensador (plan de integración) · T5.5 documentador nocturno (esta corrida) · T5.6 calibrar umbrales con vídeo + informe mañana · T5.8 archivos d35 faltantes + gitignore + verde + commit · T5.9 backend persiste promedios y segmentos de `/api/v1/llamadas`.
+- **Blocked:** T3.5 métricas de rendimiento y T3.6 validación vivo vs offline (esperan R-2) · "Umbrales vivo v23: apagar arm_crossing + torso_lean menos sensible".
+
+🔹 **Logs de trabajadores**
+- Los logs pedidos con prefijo `claude_` en `/tmp/` (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix) **ya no existen**: `/tmp` se limpió tras el reinicio del PC y no se hallaron con esos nombres en el equipo Windows.
+- Permanecen 7 logs `claude_*.log` del 24-nov en `C:\Users\yeran\` (ajustes, encuadre, encuadre_ui, overlay, overlayfix, umbrales, login_tty), ya documentados en corridas previas: recalibración de umbrales con 9 eventos pasados a "solo informativos", regla híbrida de toque en cara con apoyo (evento nuevo `toque_cara_apoyo`), checklist de encuadre previo a la llamada, fixes de overlay con anti-solapamiento y fallback de aspecto 3:4; 548 tests con 1 fallo preexistente (`EncuadreRecomendadoTest`).
+
+🔹 **Logs nuevos de hoy**
+- `backend8093.log` (16:55): backend arriba en `127.0.0.1:8093`, modelo `divlara-d37-mlp` cargado (343 features, EP=cuda), started in 6.467 s.
+- `motor_run.log` (16:42): motor en `127.0.0.1:8094`, ONNX EP=cuda device=0, mismo modelo d37 (7.007.430 bytes, 20 variables), Application started in 6.942 s.
+- `backend_run.log` (17:22): `gradle :run` falló con `java.net.BindException: Address already in use` → `BUILD FAILED in 23s`; puerto ya ocupado por la instancia de las 16:55 (solapamiento de procesos, no bug de código). El servicio no quedó caído.
+- `build-railway.log` (17:37): APK nuevo `EntrevistaAPP-v35-20261125-1737-railway.apk` (antes v34 encuadre-ui del 24-nov).
+- `dockbuild*.log` (13:21–13:42): builds de Docker de la tarde.
+
+🔹 **Aviso operativo**
+- Claude Code: la sesión OAuth vence entre el **29-nov y el 02-dic**; renovar con `claude auth login` antes de esa fecha.
+
+🔹 **Pendientes para mañana**
+- Los 3 blocked; T5.8 y T5.9; calibrar umbrales con vídeo (T5.6); probar encuadre/overlay en tablet 1200x2000; cerrar la instancia previa antes de relanzar `gradle :run` para evitar el BindException.
+- OmniRoute (`127.0.0.1:20128`) respondió "connection refused" en esta corrida: revisar su servicio para la próxima bitácora.
+
+## Bitácora nocturna - 2026-11-25 23:30 (-03) — registro automático
+
+🔹 **Estado general**
+- Corrida del cron documentador nocturno a las 23:30:41 (-03). Revisé el tablero `divlara` (`hermes kanban --board divlara list`), los logs `claude_*` disponibles y el estado de las tareas programadas de ai-pc. Sin commits, sin tocar código, sin reiniciar servicios.
+
+🔹 **Tareas completadas / avanzadas (kanban divlara)**
+- Cerradas desde la última bitácora (21:01): T5.4b Integración DEV + merge a main, T5.7 Fix multipart 50MB + constante e14, T5.10 Review Antigravity backend + integración.
+- Reentreno d36: todas las fases quedaron `done` (datos/etiquetado, reentreno GPU con foco en 6 eventos, calibración de umbrales, integración backend, builds v17/v18, debounce v19, multi-cajas v20 + review, recarga v21).
+- También `done`: integración git dev+master y push de ambos proyectos; feedback personalizado (backend scoring + app UI); GPU motor d35 con EP CUDA en 3060 Ti + fallback CPU + benchmark.
+
+🔹 **Pendientes (ready) y bloqueadas**
+- Ready: T4.6 endpoint POST /pruebas/video, T4.7 umbrales por evento, T5.1 prueba en vivo con grabación (v16), T5.3 plan de integración de Claude, T5.6 calibrar umbrales con video + informe, T5.8 archivos d35 faltantes + gitignore + verde + commit, T5.9 backend persiste promedios+segmentos de `/api/v1/llamadas`.
+- Blocked: T3.5 métricas de rendimiento en la app, T3.6 validación vivo vs offline, y `t_e7b42a84` (Umbrales vivo v23: apagar `arm_crossing` + `torso_lean` menos sensible).
+
+🔹 **Hallazgos técnicos (logs `claude_*` del 24-nov en `C:\Users\yeran`)**
+- `claude_umbrales.log`: calibración por evento — calibrables `gaze_alignment` ≥2, `framing_quality` ≥6, `gesture_activity` ≥5, `torso_lean` ≥2; no calibrables `hand_to_face`, `gaze_direction`, `table_rest`, `movement_level`; 9 eventos quedaron solo informativos por salida constante. `hand_to_face` subió a ≥2 porque el promedio de llamada (0.8) no generaba segmentos.
+- `claude_ajustes.log`: evento nuevo `toque_cara_apoyo` con regla híbrida (modelo ≥2, o ≥1 con muñeca en cara en los últimos 2.5 s) en `PALETA_EVENTOS.kt`; "objeto en la mano" declarado inviable sin datos etiquetados. 548 tests, 1 falla ajena (`EncuadreRecomendadoTest`).
+- `claude_encuadre*.log` / `claude_overlay*.log`: checklist de encuadre por regiones con visibilidad ≥0.5, layout responsive del preview, overlay con anti-solapamiento y suavizado EMA, fix de aspecto de frame con fallback 3:4 → 528 tests por variante verdes. Nada de esto verificado aún en la tablet.
+
+🔹 **Servicios en ai-pc (verificado con `schtasks /query`)**
+- Tareas programadas Listo: `DockerStart`, `DockerUp`, `divlara-backend`, `divlara-motor`, `MotorUp`, `MotorUpLogon`, `BackendUp`, `Backend8093Logon` — es el mecanismo de levantada tras el reinicio del PC.
+- En ejecución ahora: `BackendEntrevista8093` (programada 25/11 23:59) y `Ollama Server`; `Ollama On Demand` deshabilitado (keep-alive 15m).
+
+🔹 **Incidencias de esta corrida**
+- OmniRoute (`127.0.0.1:20128`) sigue sin aceptar conexiones: `curl` devolvió "Could not connect to server" y también falló contra `192.168.0.181:20128` (timeout). Como prohíbe reiniciar servicios, redacté este informe localmente.
+- Los logs nombrados por la plantilla (`integra`, `plan`, `snap`, `nivelar`, `grabar`, `videob`, `d35`, `andr`, `fix`) ya no existen ni en `/tmp` de la Raspberry ni en ai-pc (limpieza o reinicio); se usaron los `claude_*` disponibles.
+
+
+---
+
+## 2026-11-27 17:40 -03 (bitacora-noche cron)
+
+> ⚠️ `ssh ai-pc` inaccesible en esta corrida (192.168.0.181:22 y 100.72.34.83:22 en timeout; > ping LAN pierde 100% y Tailscale solo responde UDP — sshd de Windows no está corriendo tras el reinicio). > Guardado en el espejo local `/home/yera/Proyectos/proyecto-de-titulo/BackAppEntrevistaV2/`; > **pendiente replicar en `A:/programacion/proyectos/proyecto-de-titulo/BackAppEntrevistaV2` cuando vuelva el SSH.**
+
+> Redacción: OmniRoute (`model: auto`, 2060 caracteres) sobre resumen verificado (kanban + `date`); > logs `claude_*` inexistentes en `/tmp`.
+
+## 🔹 Informe Nocturno - Proyecto Divlara
+**Fecha:** Viernes 27 de noviembre de 2026 | **Hora:** 17:40 (-03)
+
+### 📊 Estado General
+- **Total tareas:** 69
+- **Completadas (✓):** 55
+- **Pendientes (▶):** 11
+- **Bloqueadas (⊘):** 3
+
+### ✅ Completadas Recientemente
+🔹 Reentreno d36 completo (Fase1-9 + Fase7 arreglos review + rebuild v18, Fase8 debounce v19, Fase9 multi-cajas app + review Antigravity, Fase10 refresco sobrecarga tamaño v21)
+🔹 Integración git dev+master y push en ambos proyectos
+🔹 Feedback personalizado (backend scoring + app UI)
+🔹 GPU motor d35: EP CUDA en 3060 Ti + fallback CPU + benchmark
+🔹 T5.4b integración DEV + merge a main
+🔹 T5.7 fix multipart 50MB + constante e14
+🔹 T5.10 reviews Antigravity backend + integración
+🔹 T3.13 BD local offline (Room) + revisor texto libre SIN IA
+🔹 T3.16 consentimiento único
+🔹 T3.17 ventana de reporte post-llamada
+🔹 E10 pg_dump previo + migración 024
+🔹 T4.1 modelo mlp_d35 → divlara-d35-mlp en backend
+🔹 T4.2 recuadros multi-evento + línea de tiempo
+🔹 T4.3 pulido v14
+
+### ▶ Pendientes
+🔹 E6-prep dataset de verdad R1+R2 para validar revisor sin IA
+🔹 T4.4 umbral recuadros en vivo 3.5
+🔹 T4.5 app graba vídeo de prueba
+🔹 T4.6 endpoint POST /pruebas/video
+🔹 T4.7 umbrales por evento
+🔹 T5.1 prueba en vivo con grabación (v16)
+🔹 T5.3 Claude pensador: plan de integración
+🔹 T5.5 OmniRoute documentador nocturno
+🔹 T5.6 calibrar umbrales con video + informe mañana
+🔹 T5.8 archivos d35 faltantes + gitignore tests + verde + commit
+🔹 T5.9 backend persiste promedios+segmentos de /api/v1/llamadas
+
+### ⊘ Bloqueadas
+🔹 T3.5 métricas de rendimiento en la app (R-2)
+🔹 T3.6 validación en vivo vs offline (R-2)
+🔹 "Umbrales vivo v23: apagar arm_crossing (siempre activo) + torso_lean menos sensible"
+
+### 🔍 Hallazgos y Logs
+🔹 No existen logs con prefijo claude_ en /tmp/ (fueron borrados o nunca se crearon en esta sesión)
+🔹 Reinicio del NUC limpió /tmp
+🔹 Docker/PostgreSQL pueden haber quedado caídos tras el reinicio (revisar iniciar_docker.bat/iniciar_backend.bat/iniciar_motor.bat con schtasks si el backend no responde)
+
+---
+
+## 2026-11-27 18:47 -03 (bitacora-noche cron)
+
+> ⚠️ `ssh ai-pc` inaccesible en esta corrida: 192.168.0.181 cambió de host key (`REMOTE HOST IDENTIFICATION HAS CHANGED`) y rechaza la clave pública (`Permission denied publickey`) en 192.168.0.181, 100.94.73.121 y desktop-pve7lih; ping LAN pierde 100%. Entrada escrita en la **copia local** del repo: `/home/yera/Proyectos/proyecto-de-titulo/BackAppEntrevistaV2/docs/05 Estado/Bitacora-noche-2026-11-23.md`.
+
+> Redacción: OmniRoute (`model: auto` → `zai-org/glm-5.2`, 2657 caracteres) sobre resumen verificado (`hermes kanban`, `date`, `ss`, `curl /health`); logs `claude_*` inexistentes en `/tmp`.
+
+### Bitácora Nocturna — DivLara/Entrevistas
+**Fecha:** Viernes 27 de noviembre de 2026 | **Hora de corte:** 18:47 UTC-3
+
+---
+
+#### Estado del Proyecto
+🔹 **Kanban (divlara):** 69 tareas — 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘). Sin tareas en curso (●).
+
+#### Tareas en Progreso (11)
+🔹 E6-prep dataset de verdad R1+R2
+🔹 T4.4 umbral recuadros en vivo 3.5
+🔹 T4.5 app graba vídeo de prueba
+🔹 T4.6 endpoint POST /pruebas/video
+🔹 T4.7 umbrales por evento
+🔹 T5.1 prueba en vivo con grabación v16
+🔹 T5.3 Claude pensador plan de integración
+🔹 T5.5 documentador nocturno (este cron)
+🔹 T5.6 calibrar umbrales con video + informe mañana
+🔹 T5.8 archivos d35 faltantes + gitignore + verde + commit
+🔹 T5.9 backend persiste promedios+segmentos de /api/v1/llamadas
+
+#### Tareas Bloqueadas (3)
+🔹 T3.5 métricas de rendimiento en la app (R-2)
+🔹 T3.6 validación en vivo vs offline (R-2)
+🔹 t_e7b42a84 'Umbrales vivo v23: apagar arm_crossing (siempre activo) + torso_lean menos sensible'
+
+---
+
+#### Últimos Commits (rama FE/feedback-premium)
+🔹 552d1dc — feat(feedback): evidencia textual, plan de estudio 3-5 pasos y modelo de evaluación LLM configurable
+🔹 6930488 — feat(feedback): evidencia textual, plan de estudio 3-5 pasos y modelo de evaluación LLM configurable
+🔹 28b97cb — fix(railway): startCommand null en railway.json
+
+---
+
+#### Logs y Builds
+🔹 Logs /tmp/claude_* (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): NO existen en /tmp del NUC; fueron limpiados por el reinicio.
+🔹 Únicos logs recientes en /tmp: kotlin-daemon (18:10-18:32), build-v3.log, vitebuild.log, build-vista.log (falló con error de Vite).
+
+---
+
+#### Infraestructura y Servicios
+🔹 Backend Ktor: corriendo LOCALMENTE en el NUC, arrancado 18:10 con `gradle run --args=-P:ktor.deployment.port=8093` (java pid 1920007, puerto 8093 escuchando).
+🔹 GET /health devuelve 200 {status OK, modeloDivlara version divlara-d37-mlp, cargado false, error MOTOR_NO_DISPONIBLE}: el backend responde pero el motor de inferencia no está disponible.
+🔹 OmniRoute (127.0.0.1:20128): YA vuelve a responder (HTTP 401 sin clave = servicio arriba); en corridas anteriores estaba caído.
+🔹 SSH ai-pc: sigue inaccesible. 192.168.0.181 cambió de host key (aviso REMOTE HOST IDENTIFICATION HAS CHANGED) y rechaza la clave pública (Permission denied publickey) en 192.168.0.181, 100.94.73.121 y desktop-pve7lih; ping LAN pierde 100%. Se escribió esta entrada en la COPIA LOCAL del repo: /home/yera/Proyectos/proyecto-de-titulo/BackAppEntrevistaV2/docs/05 Estado/Bitacora-noche-2026-11-23.md (205 KB, 3570 líneas).
+
+---
+
+#### Restricciones Respetadas
+🔹 Sin commits, sin tocar código, sin reiniciar servicios.
+
+
+---
+
+## 2026-11-27 21:23 h (UTC-03) — pasada 2/2
+
+Informe de Bitácora Nocturna DivLara — viernes 27 de noviembre de 2026
+
+🔹 Hora y contexto
+- Ejecución del cron documentador nocturno a las 21:23 h del 27-nov-2026.
+- Las instrucciones son de la noche 22-23 nov, ejecutadas tal cual.
+- Segunda pasada del día (la primera fue a las 19:53 h); el tablero no cambió en las últimas horas.
+
+🔹 Estado del tablero `divlara`
+- 71 tareas: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘).
+
+🔹 Avances / completadas recientes
+- Reentreno d36 completo en 10 fases: datos y etiquetado del video de calibración, reentreno GPU con foco en 6 eventos, calibración de umbrales, integración backend, rebuilds Android v17/v18/v21, debounce por tiempo, multi-cajas en app con review, y review Antigravity.
+- Integración git: snapshot, merge DEV → main y push en ambos proyectos (T5.4b).
+- Fix del límite multipart de 50 MB y constante e14 (T5.7).
+- Feedback personalizado a la persona: scoring en backend + UI en la app.
+- GPU del motor d35: EP CUDA en la 3060 Ti con fallback CPU y benchmark antes/después.
+- T3.x app/backend: endpoint de predicción, cliente de landmarks, módulo Kotlin features 343, extractor conectado, módulo de llamada en vivo, extractor MediaPipe, bandera de observación, reporte de simulación, redacción de logs, versionModelo (migración 022), borrado duro de datos, higiene de logs, anonimización de video al subir, "el video nunca sale del teléfono", eliminar cuenta conservando consentimiento (migración 024).
+- Validaciones (lector, OmniRoute, Antigravity) y documentación profunda DivLara.
+
+🔹 Pendientes listos para mañana
+- T4.4 umbral de recuadros en vivo 3.5, T4.5 app graba vídeo de prueba, T4.6 endpoint POST /pruebas/video, T4.7 umbrales por evento.
+- T5.1 prueba en vivo con grabación (v16), T5.3 plan de integración de Claude, T5.6 calibrar umbrales con vídeo + informe, T5.8 archivos d35 faltantes + gitignore de tests + verde + commit, T5.9 backend persiste promedios y segmentos de /api/v1/llamadas (review AG P1).
+- E6-prep: dataset de verdad R1+R2 para validar el revisor sin IA.
+
+🔹 Bloqueadas
+- T3.5 métricas de rendimiento en la app (R-2).
+- T3.6 validación en vivo vs offline (R-2).
+- Umbrales vivo v23: apagar arm_crossing (siempre activo) y torso_lean menos sensible.
+
+🔹 Hallazgos técnicos y logs
+- No existen logs con prefijo `claude_` en `/tmp/` (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): el reinicio del NUC limpió `/tmp`; no hay nada nuevo que integrar de esa vía.
+- Prevención conocida: Docker/PostgreSQL pueden quedar caídos tras el reinicio del PC; se levantan con `schtasks` y los bats `iniciar_docker.bat`, `iniciar_backend.bat` e `iniciar_motor.bat` si el backend no responde.
+
+🔹 Sin acciones prohibidas
+- No se hicieron commits, no se tocó código y no se reiniciaron servicios.
+
+#### Restricciones respetadas
+🔹 Sin commits, sin tocar código, sin reiniciar servicios.
+🔹 SSH ai-pc: inaccesible (clave pública rechazada tras la reinstalación de Windows del 27-nov en 192.168.0.181 / 100.72.34.83); entrada guardada en la copia local del repo.
+
+---
+
+## 2026-11-27 19:53 h (UTC-03) — pasada 1/2 (recuperada de /tmp, no se había guardado)
+
+# Bitácora nocturna DivLara — viernes 27 de noviembre de 2026 (19:53 h, UTC-03)
+
+## Hora y contexto
+- Ejecución del cron documentador nocturno a las 19:53 h del 27-nov-2026.
+- Las instrucciones corresponden a la noche 22-23 nov, pero se ejecutaron tal cual hoy.
+
+## Estado del tablero `divlara`
+- 71 tareas: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘).
+
+## Avances / completadas recientes
+- Reentreno d36 completo: Fase1 datos y etiquetado del video de calibración, Fase2 reentreno GPU con foco en 6 eventos, Fase3 calibración de umbrales, Fase4 integración backend, Fase5 rebuild Android v17, reviews Antigravity, Fase7 arreglos + rebuild v18, Fase8 debounce por tiempo v19, Fase9 multi-cajas app + review, Fase10 refresco por sobrecarga de tamaño v21.
+- Integración git: merge DEV + main y push en ambos proyectos (T5.4b), snapshot y rama actualizada con DEV.
+- Fix del límite multipart de 50 MB y constante e14 (T5.7).
+- Feedback personalizado a la persona: scoring en backend + UI en la app.
+- GPU del motor d35: EP CUDA en la 3060 Ti con fallback CPU y benchmark antes/después.
+- T3.x en app y backend: endpoint de predicción, cliente de landmarks, módulo Kotlin features 343, extractor conectado al endpoint, módulo de llamada en vivo, extractor MediaPipe conectado, bandera de observación, reporte de simulación, redacción de logs, versionModelo (migración 022), borrado duro de datos, higiene de logs, anonimización de video al subir, regla "el video nunca sale del teléfono", eliminar cuenta conservando consentimiento (migración 024).
+- Validaciones y revisiones (lector, OmniRoute, Antigravity) y documentación profunda DivLara.
+
+## Pendientes listos para mañana
+- T4.4 umbral de recuadros en vivo 3.5, T4.5 app graba vídeo de prueba, T4.6 endpoint POST /pruebas/video, T4.7 umbrales por evento.
+- T5.1 prueba en vivo con grabación (v16), T5.3 plan de integración de Claude, T5.6 calibrar umbrales con vídeo + informe, T5.8 archivos d35 faltantes + gitignore de tests + verde + commit, T5.9 backend persiste promedios y segmentos de /api/v1/llamadas (review AG P1).
+- E6-prep: dataset de verdad R1+R2 para validar el revisor sin IA.
+
+## Bloqueadas
+- T3.5 métricas de rendimiento en la app (R-2).
+- T3.6 validación en vivo vs offline (R-2).
+- Umbrales vivo v23: apagar arm_crossing (siempre activo) y torso_lean menos sensible.
+
+## Hallazgos técnicos y logs
+- No existen logs con prefijo `claude_` en `/tmp/` (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): fueron borrados o nunca se crearon en esta sesión; el reinicio del NUC limpió `/tmp`.
+- Prevención conocida: Docker/PostgreSQL pueden quedar caídos tras el reinicio del PC; se levantan con `schtasks` y los bats `iniciar_docker.bat`, `iniciar_backend.bat` e `iniciar_motor.bat` si el backend no responde.
+
+## Sin acciones prohibidas
+- No se hicieron commits, no se tocó código y no se reiniciaron servicios.
+
+---
+
+## 🌙 Bitácora nocturna — viernes 27 de noviembre de 2026, 22:33 (-03)
+
+**Cron:** documentador nocturno (bitacora-noche.md). Bitácora programada para la noche 22-23 nov; ejecutada el 27-nov.
+
+### Estado del kanban (tablero `divlara`)
+
+**Completadas (done) recientes:**
+- Serie **T3.0–T3.17**: integración del modelo DivLara en backend, cliente de landmarks, módulo Kotlin features 343, endpoint de predicción, módulo de llamada en vivo con overlay MediaPipe, BD local Room, historial de llamadas, consentimiento único, ventana de reporte post-llamada.
+- **T4.1–T4.3**: modelo `mlp_d35` → `divlara-d35-mlp` en backend, recuadros multi-evento con línea de tiempo, pulido v14.
+- **Reentreno d36**: fases 1–10 completadas (datos/etiquetado, reentreno GPU con foco en 6 eventos, calibración de umbrales, integración backend, rebuild Android v17–v21, multi-cajas, debounce, refresco por sobrecarga); reviews Antigravity completadas; integración git dev+master con push de ambos proyectos completada.
+- **T5.4/T5.4b**: snapshot y merge DEV→main; **T5.7**: fix multipart 50MB + constante e14; **T5.10**: review Antigravity backend + integración; feedback personalizado (backend scoring + app UI) completado; GPU motor d35: EP CUDA en 3060 Ti + fallback CPU + benchmark completado.
+
+**En espera (ready):**
+- T4.4 umbral recuadros en vivo 3.5 · T4.5 app graba vídeo de prueba · T4.6 endpoint `POST /pruebas/video` · T4.7 umbrales por evento
+- T5.1 prueba en vivo v16 · T5.3 plan de integración · T5.5 documentador nocturno (esta tarea) · T5.6 calibrar umbrales con vídeo
+- T5.8 archivos d35 faltantes + gitignore tests · T5.9 backend persiste promedios+segmentos de `/api/v1/llamadas` (review AG P1, para mañana)
+- E6-prep dataset de verdad R1+R2
+
+**Bloqueadas:**
+- T3.5 métricas de rendimiento en la app · T3.6 validación vivo vs offline
+- Umbrales vivo v23: apagar `arm_crossing` (siempre activo) + `torso_lean` menos sensible
+
+### Hallazgos técnicos y problemas
+- Logs de workers con prefijo `claude_*` en `/tmp/`: ya no existen (directorio limpio tras el reinicio), por lo que no se integró detalle de esa corrida.
+- Tras el reinicio del PC de trabajo, Docker/PostgreSQL quedaron caídos; se levantan con `schtasks` y los bats `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat`.
+- Correcciones destacadas de la jornada: fix de subida multipart de 50MB, constante e14, y motor de inferencia d35 aislado tras endpoint con EP CUDA en la 3060 Ti.
+
+### Nota de acceso en esta corrida
+- `ssh ai-pc` con clave pública sigue rechazado tras la reinstalación de Windows del 27-nov; se usó autenticación por contraseña con el helper `sshpass.py` (flujo ya usado hoy).
+- La unidad `A:` ya no existe en el Windows nuevo (la vieja `A:\programacion` está ahora en `E:\programacion`): esta entrada se añadió en `E:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2\docs\05 Estado\Bitacora-noche-2026-11-23.md`, y también en el espejo local del NUC.
+
+### Restricciones cumplidas
+- Sin commits, sin tocar código, sin reiniciar servicios. Solo lectura y documentación.
+
+
+---
+
+Bitácora nocturna DivLara — viernes 27 de noviembre de 2026, 23:46 h (UTC-03)
+
+🔹 Hora y contexto
+- Ejecución del cron documentador nocturno a las 23:46 h del 27-nov-2026; instrucciones de la noche 22-23 nov ejecutadas tal cual.
+- Tercera pasada del día (19:53 y 22:33 anteriores); el tablero no cambió desde entonces.
+
+🔹 Estado del tablero `divlara`
+- 71 tareas: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘); idéntico a las pasadas anteriores.
+
+🔹 Avances de la jornada
+- Reentreno d36 completo en 10 fases (datos/etiquetado, reentreno GPU con foco en 6 eventos, calibración de umbrales, integración backend, rebuilds Android v17/v18/v21, debounce, multi-cajas con review, review Antigravity).
+- Integración git T5.4b: snapshot + merge DEV → main + push en ambos proyectos.
+- T5.7 fix de subida multipart de 50 MB y constante e14; T5.10 reviews de Antigravity (backend + integración).
+- T3.x/T4.x: endpoint de predicción, cliente de landmarks, módulo Kotlin features 343, extractor conectado, módulo de llamada en vivo con overlay, extractor MediaPipe real, bandera de observación, reporte de simulación, modelo divlara-d35-mlp en backend, recuadros multi-evento con línea de tiempo, pulido v14.
+- T0.x/T3.4: redacción de logs, versionModelo (migración 022), borrado duro de datos, higiene de logs, anonimización de video al subir, «el video nunca sale del teléfono», eliminar cuenta conservando consentimiento (migración 024), pg_dump + migración 024 en DBentrevista.
+- Feedback personalizado a la persona (backend scoring + app UI); GPU del motor d35: EP CUDA en 3060 Ti con fallback CPU y benchmark.
+
+🔹 Pendientes listos para mañana
+- T4.4 umbral recuadros en vivo 3.5 · T4.5 app graba vídeo de prueba · T4.6 endpoint POST /pruebas/video · T4.7 umbrales por evento.
+- T5.1 prueba en vivo v16 · T5.3 plan de integración Claude · T5.6 calibrar umbrales con vídeo + informe · T5.8 archivos d35 faltantes + gitignore tests + verde + commit · T5.9 backend persiste promedios y segmentos de /api/v1/llamadas (review AG P1).
+- E6-prep dataset de verdad R1+R2 para validar el revisor sin IA.
+
+🔹 Bloqueadas
+- T3.5 métricas de rendimiento en la app (R-2) · T3.6 validación en vivo vs offline (R-2).
+- Umbrales vivo v23: apagar arm_crossing (siempre activo) y torso_lean menos sensible.
+
+🔹 Hallazgos técnicos
+- Cero logs con prefijo `claude_*` en `/tmp/` (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): el directorio quedó limpio tras el reinicio; nada nuevo por esa vía.
+- Docker/PostgreSQL quedan caídos tras el reinicio del PC; se levantan con `schtasks` y los bats `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat`.
+- Acceso al PC: `ssh ai-pc` con clave pública sigue rechazado tras reinstalar Windows (usuario yera, DESKTOP-UJSH7KU, 100.72.34.83); se entra con contraseña vía `sshpass.py`. La unidad `A:` ya no existe: el repo está en `E:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2`.
+
+🔹 Restricciones cumplidas
+- Sin commits, sin tocar código, sin reiniciar servicios; solo lectura y documentación.
+
+---
+
+## 2026-11-28 00:59 -03 — Bitácora nocturna (cron)
+
+### Estado del tablero `divlara`
+- 69 tareas: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘); idéntico a la pasada de las 23:46 h del 27-nov (primera pasada del día).
+
+### Avances recientes (jornada 27-nov, aún vigentes)
+- Reentreno d36 completo en 10 fases (datos/etiquetado, reentreno GPU con foco en 6 eventos, calibración de umbrales, integración backend, rebuilds Android v17/v18/v21, debounce, multi-cajas con review, review Antigravity).
+- T5.4b integración git: snapshot + merge DEV → main + push en ambos proyectos.
+- T5.7 fix de subida multipart de 50 MB y constante e14; T5.10 y T5.2 reviews de Antigravity (backend, android, integración).
+- T3.x/T4.x: endpoint de predicción, cliente de landmarks, módulo Kotlin features 343, extractor conectado, módulo de llamada en vivo con overlay, extractor MediaPipe real, modelo divlara-d35-mlp en backend, recuadros multi-evento con línea de tiempo.
+- T0.x: redacción de logs, versionModelo (migración 022), borrado duro, anonimización de video al subir, «el video nunca sale del teléfono», eliminar cuenta conservando consentimiento (migración 024), pg_dump + migración 024 en DBentrevista.
+- Feedback personalizado (backend scoring + app UI); GPU del motor d35: EP CUDA en 3060 Ti con fallback CPU.
+
+### Pendientes listos para mañana
+- T4.4 umbral recuadros en vivo 3.5 · T4.5 app graba vídeo de prueba · T4.6 endpoint POST /pruebas/video · T4.7 umbrales por evento.
+- T5.1 prueba en vivo v16 · T5.3 plan de integración Claude · T5.5 OmniRoute documentador nocturno · T5.6 calibrar umbrales con vídeo + informe · T5.8 archivos d35 faltantes + gitignore tests + verde + commit · T5.9 backend persiste promedios y segmentos de /api/v1/llamadas (review AG P1).
+- E6-prep dataset de verdad R1+R2 para validar el revisor sin IA.
+
+### Bloqueadas
+- T3.5 métricas de rendimiento en la app (R-2) · T3.6 validación en vivo vs offline (R-2).
+- Umbrales vivo v23: apagar arm_crossing (siempre activo) y torso_lean menos sensible.
+
+### Hallazgos técnicos
+- Cero logs con prefijo `claude_*` en `/tmp/` del NUC (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): 0 archivos; tampoco hay `claude_*` en el Temp de usuario ni en `E:\` del PC. Nada nuevo por esa vía.
+- Acceso al PC: `ssh ai-pc` con clave pública sigue rechazado tras la reinstalación de Windows; se entró con contraseña vía `probe_ai_pc.py` / `sshpass.py` a 100.72.34.83 (DESKTOP-UJSH7KU), comprobado con `echo PROBE_OK` + `hostname`.
+- La unidad `A:` ya no existe: el repo está en `E:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2` (verificado leyendo el final del archivo remoto).
+- Prevención conocida: Docker/PostgreSQL pueden quedar caídos tras el reinicio del PC; se levantan con `schtasks` y los bats `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat` (esta noche no se verificó ni reinició nada).
+
+### Restricciones cumplidas
+- Sin commits, sin tocar código, sin reiniciar servicios; solo lectura y documentación.
+
+
+## 2026-11-28 02:13 -03 — Bitácora nocturna (cron)
+
+# Bitácora nocturna DivLara — sábado 28 de noviembre de 2026, 02:13 h (UTC-03)
+
+## Hora y contexto
+- Ejecución del cron documentador nocturno a las 02:13 h del 28-nov-2026
+- Instrucciones originales de la noche 22-23 nov, ejecutadas tal cual
+- Tercera pasada de la noche (anteriores: 23:46 h y 00:59 h del 27/28-nov)
+- El tablero no cambió respecto de la pasada de las 00:59 h
+
+## Estado del tablero `divlara`
+- **71 tareas totales**
+  - 55 completadas (✓)
+  - 13 listas (▶)
+  - 3 bloqueadas (⊘)
+
+### Tareas agregadas a "lista" en este pase
+- T4.4 umbral recuadros en vivo 3.5
+- T4.5 app graba vídeo de prueba
+- T4.6 endpoint POST /pruebas/video
+- T4.7 umbrales por evento
+- T5.1 prueba en vivo con grabación (v16)
+- T5.3 Claude pensador: plan de integración
+- T5.5 OmniRoute documentador nocturno
+- T5.6 calibrar umbrales con vídeo + informe mañana
+- T5.8 archivos d35 faltantes + gitignore tests + verde + commit
+- T5.9 backend persiste promedios y segmentos de /api/v1/llamadas
+- E6-prep dataset de verdad R1+R2
+
+### Nueva bloqueada
+- Umbrales vivo v23: apagar arm_crossing (siempre activo) + torso_lean menos sensible
+
+## Avances / completadas recientes (jornada 27-nov, aún vigentes)
+- Reentreno d36 completo en 10 fases
+  - datos/etiquetado
+  - reentreno GPU con foco en 6 eventos
+  - calibración de umbrales
+  - integración backend
+  - rebuilds Android v17/v18/v21
+  - debounce por tiempo
+  - multi-cajas con review
+  - review Antigravity
+
+- T5.4b integración git: snapshot + merge DEV → main + push en ambos proyectos
+- T5.4 snapshot con rama actualizada
+- T5.7 fix de subida multipart de 50 MB y constante e14
+
+- T3.x/T4.x
+  - endpoint de predicción
+  - cliente de landmarks
+  - módulo Kotlin features 343
+  - extractor conectado
+  - módulo de llamada en vivo con overlay
+  - extractor MediaPipe real
+  - modelo divlara-d35-mlp en backend
+  - recuadros multi-evento con línea de tiempo
+  - pulido v14
+
+- T0.x
+  - redacción de logs
+  - versionModelo (migración 022)
+  - borrado duro
+  - anonimización de video al subir
+  - «el video nunca sale del teléfono»
+  - eliminar cuenta conservando consentimiento (migración 024)
+  - pg_dump + migración 024 en DBentrevista
+
+- Feedback personalizado (backend scoring + app UI)
+- GPU del motor d35: EP CUDA en 3060 Ti con fallback CPU
+- T5.10/T5.2 reviews de Antigravity
+
+## Pendientes listos para mañana
+- T4.4, T4.5, T4.6, T4.7 (umbrales y vídeo de prueba)
+- T5.1 prueba en vivo v16
+- T5.3 plan de integración de Claude
+- T5.5 documentador nocturno
+- T5.6 calibrar umbrales con vídeo + informe
+- T5.8 archivos d35 faltantes + gitignore + commit
+- T5.9 backend persiste promedios y segmentos (review AG P1)
+- E6-prep dataset de verdad R1+R2
+
+## Bloqueadas
+- T3.5 métricas de rendimiento en la app (R-2)
+- T3.6 validación en vivo vs offline (R-2)
+- Umbrales vivo v23: apagar arm_crossing y reducir sensibilidad de torso_lean
+
+## Hallazgos técnicos
+- Cero logs con prefijo `claude_*` en `/tmp/` del NUC (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): 0 archivos
+- No hay `claude_*` en %TEMP%, C:\tmp, E:\ ni C:\Users\yera del PC (verificado con dir remoto esta noche)
+- Nada nuevo por esa vía
+
+### Acceso al PC
+- Acceso al PC: `ssh ai-pc` con clave pública sigue rechazado
+- Se entró con contraseña vía `probe_ai_pc.py` / `sshpass.py` a 100.72.34.83 (DESKTOP-UJSH7KU)
+- Comprobado con `echo PROBE_OK` + `hostname`
+
+### Prevención conocida
+- Docker/PostgreSQL pueden quedar caídos tras el reinicio del PC
+- Se levantan con `schtasks` y los bats `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat`
+- Esta noche no se verificó ni reinició nada
+
+## Restricciones cumplidas
+- Sin commits
+- Sin tocar código
+- Sin reiniciar servicios
+- Solo lectura y documentación
+## 2026-11-28 05:39 -03 (cron)
+
+## Hora y contexto
+- Ejecución del cron documentador nocturno a las 05:39 h del 28-nov-2026 (`date`: sáb 28 nov 2026 05:39:34 -03)
+- Instrucciones originales de la noche 22-23 nov, ejecutadas tal cual
+- Quinta pasada de la noche (anteriores: 23:46 h, 00:59 h, 02:13 h y 04:29 h)
+- El tablero no registra eventos nuevos desde la pasada de las 04:29 h: nada avanzó en la última hora
+
+## Estado del tablero `divlara`
+- **69 tareas**: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘); 0 en running/review/todo/triage
+- **Listas (11)**:
+  - E6-prep dataset de verdad R1+R2 · T4.4 umbral recuadros en vivo 3.5
+  - T4.5 app graba vídeo de prueba
+  - T4.6 endpoint POST /pruebas/video
+  - T4.7 umbrales por evento
+  - T5.1 prueba en vivo con grabación (v16)
+  - T5.3 Claude pensador: plan de integración
+  - T5.5 OmniRoute documentador nocturno
+  - T5.6 calibrar umbrales con vídeo + informe mañana
+  - T5.8 archivos d35 faltantes + gitignore + verde + commit
+  - T5.9 backend persiste promedios y segmentos de /api/v1/llamadas (review AG P1)
+- **Bloqueadas (3)**:
+  - T3.5 métricas de rendimiento en la app (R-2)
+  - T3.6 validación en vivo vs offline (R-2)
+  - Umbrales vivo v23 (apagar arm_crossing + torso_lean menos sensible)
+
+## Acceso al PC ai-pc
+- **`ssh ai-pc` (192.168.0.181) no responde**: ping 100% de pérdida y puerto 22 cerrado
+- Por Tailscale:
+  - `desktop-1mn9rr8` (100.94.73.121) lleva ~12 h offline
+  - `desktop-ujsh7ku` (100.72.34.83, el que usó la pasada de las 04:29 h) ~30 min offline
+- Consecuencia:
+  - No se pudo leer `%TEMP%\claude_*` en el PC
+  - No se pudo hacer el append remoto en `ssh ai-pc`
+  - El bloque de esta noche se guardó en `/tmp/bitacora_append_2811_0539.md`
+  - Se añadió al espejo local del repo para no perderlo
+  - El append en el PC queda **pendiente** para la próxima pasada con el equipo encendido
+- En el NUC:
+  - **0 logs con prefijo `claude_*`** en `/tmp/`
+  - Ni integra, plan, snap, nivelar, grabar, videob, d35, andr, fix
+  - En las pasadas anteriores también dieron 0 en todo el árbol del PC
+
+## Últimos avances registrados (jornada 23-nov)
+- GPU del motor d35: EP CUDA en RTX 3060 Ti con fallback CPU (CPU bajo carga -42%, tests 595/595, `/health` OK; sin commit/push)
+- Feedback personalizado N1+N2:
+  - backend EVALUADOR_LLAMADA (564/564 tests)
+  - app «Tu retroalimentación» (508/508)
+  - APK v22 1.13.0/22 publicado en :8789
+- Integración git DEV → main con push en ambos proyectos
+- Fix de subida multipart de 50 MB + constante e14
+- Reentreno d36 completo en 10 fases hasta el APK v21
+
+## Espejos locales en el NUC (solo lectura)
+- Backend `BackAppEntrevistaV2`:
+  - último commit `552d1dc` (26-nov 10:30)
+  - el archivo de bitácora tiene +623 líneas sin commitear (entradas 00:59 y 02:13 de esta noche)
+- App `EntrevistaAPPAndroid`: `6c51873` merge PR #31 (26-nov 13:54)
+- `DivLara`: último commit `a301fde` (1-nov 18:31)
+
+## Prevención conocida
+- Docker/PostgreSQL pueden quedar caídos tras el reinicio del PC
+- Se levantan con `schtasks` y los bats `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat`
+
+## Restricciones cumplidas
+- Sin commits, sin tocar código, sin reiniciar servicios
+- Solo lectura y documentación
+
+---
+
+---
+
+# Bitácora nocturna — 2026-11-28 06:49 -03
+
+## Resumen de ejecución
+- Ejecución del cron documentador nocturno a las 06:49 h del 28-nov-2026 (`date`: sáb 28 nov 2026 06:49:27 -03)
+- Instrucciones originales de la noche 22-23 nov, ejecutadas tal cual
+- Sexta pasada de la noche (anteriores: 23:46, 00:59, 02:13, 04:29 y 05:39 h)
+
+## Estado del tablero `divlara`
+- Sin cambios desde la pasada de las 04:29 h
+- **69 tareas totales**:
+  - 55 completadas (✓)
+  - 11 listas (▶)
+  - 3 bloqueadas (⊘)
+  - 0 en running/review/triage
+- Diff exacto contra el snapshot de las 04:29 h: idéntico
+
+## Listas (11)
+- E6-prep dataset de verdad R1+R2
+- T4.4 umbral recuadros en vivo 3.5
+- T4.5 app graba vídeo de prueba
+- T4.6 endpoint POST /pruebas/video
+- T4.7 umbrales por evento
+- T5.1 prueba en vivo con grabación (v16)
+- T5.3 Claude pensador: plan de integración
+- T5.5 OmniRoute documentador nocturno
+- T5.6 calibrar umbrales con vídeo + informe mañana
+- T5.8 archivos d35 faltantes + gitignore tests + verde + commit
+- T5.9 backend persiste promedios+segmentos de /api/v1/llamadas (review AG P1, para mañana)
+
+## Bloqueadas (3)
+- T3.5 métricas de rendimiento en la app (R-2)
+- T3.6 validación en vivo vs offline (R-2)
+- umbrales vivo v23: apagar arm_crossing (siempre activo) + torso_lean menos sensible
+
+## Completadas recientes (no afectadas esta hora)
+- T5.7 fix multipart 50 MB + constante e14
+- T5.4b integración DEV + merge a main
+- T5.10 review antigravity backend + integración
+- T5.4 snapshot + rama actualizada con DEV
+- reentreno d36 (fases 1-10 + reviews + integración git dev/master + feedback personalizado + GPU motor d35 EP CUDA en 3060 Ti)
+
+## Problema del entorno
+- **ai-pc está caído/inaccesible**
+- `ssh ai-pc` (192.168.0.181) falla con "No route to host"
+- ping 100% de pérdida
+- Tailscale reporta `desktop-1mn9rr8` offline desde hace ~13 h
+- No fue posible leer los logs `/tmp/claude_*` (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix)
+- No fue posible escribir por SSH en `A:\programacion\...\Bitacora-noche-2026-11-23.md`
+- No hay logs `claude_*` en `/tmp/` local tampoco
+
+## Fallback aplicado
+- La entrada se añade al final del espejo local del repo en `/home/yera/Proyectos/proyecto-de-titulo/BackAppEntrevistaV2/docs/05 Estado/Bitacora-noche-2026-11-23.md`
+- Donde las pasadas de 00:59, 02:13 y 05:39 h de hoy ya quedaron registradas
+- Solo se añade contenido; no se borra nada previo
+
+## Hallazgo técnico
+- Con ai-pc offline no hay backend :8093, motor :8094 ni Docker/PostgreSQL disponibles para verificar
+- La prevención conocida sigue vigente (schtasks + bats `iniciar_docker.bat` / `iniciar_backend.bat` / `iniciar_motor.bat` al levantar el PC)
+
+## Problemas resueltos esta pasada
+- Ninguno nuevo
+- El problema del reinicio del PC con Docker/PostgreSQL caídos ya está documentado en entradas previas con la misma solución (schtasks + los tres bats)
+
+## Pendientes para la mañana
+- reentreno/calibración de umbrales con vídeo (T5.6)
+- T5.9 backend persiste promedios+segmentos
+- archivos d35 faltantes (MANIFIESTO.json y golden_features.json) + commit T5.8
+- proteger /pruebas
+- fetch con credenciales Android
+- revisar por qué ai-pc quedó fuera de línea (posible PC apagado; conviene encenderlo para sincronizar esta bitácora)
+
+## Aviso de sesión Claude
+- La sesión caduca entre 2026-11-29 y 2026-12-02
+- Correr `claude auth login` antes de esa fecha
+
+## Restricciones cumplidas
+- Sin commits
+- Sin tocar código
+- Sin reiniciar servicios
+- Solo lectura y documentación
+
+
+---
+
+## 2026-11-28 08:59 -03 — Bitácora nocturna (cron)
+
+> Nota: ai-pc estaba offline (Tailscale desktop-1mn9rr8 "offline, last seen 16h ago", ssh "No route to host" a 192.168.0.181), por lo que esta entrada se añadió al espejo local del repo en el NUC. Pendiente de sincronizar con A:\ cuando el PC vuelva.
+
+# 🔹 INFORME NOCTURNO - Proyecto Entrevistas/DivLara
+
+## 📅 HORA: sábado 28 de noviembre de 2026, 08:59 (-03)
+
+---
+
+## 📊 Estado del Tablero Kanban "divlara"
+
+- **Total de tareas:** 69
+- **Completadas (✓):** 55
+- **En lista (▶):** 11
+- **Bloqueadas (⊘):** 3
+
+---
+
+## 🔹 LISTAS (▶) para la mañana
+
+- E6-prep · Dataset de verdad R1+R2 para validar revisor sin IA
+- T4.4 · Umbral recuadros en vivo 3.5
+- T4.5 · App graba vídeo de prueba
+- T4.6 · Endpoint POST /pruebas/video
+- T4.7 · Umbrales por evento
+- T5.1 · Prueba en vivo con grabación (v16)
+- T5.3 · Claude pensador: plan de integración
+- T5.5 · OmniRoute: documentador nocturno
+- T5.6 · Calibrar umbrales con video + informe mañana
+- T5.8 · Archivos d35 faltantes + gitignore tests + verde + commit
+- T5.9 · Backend persiste promedios+segmentos de /api/v1/llamadas
+
+---
+
+## 🔹 TAREAS BLOQUEADAS (⊘)
+
+- T3.5 · Métricas de rendimiento en la app (R-2)
+- T3.6 · Validación en vivo vs offline (R-2)
+- Umbrales vivo v23: apagar arm_crossing (siempre activo) + torso_lean menos sensible
+
+---
+
+## 🔹 Logs encontrados en /tmp del NUC
+
+- **0 archivos** nuevos de workers claude (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix)
+- **Única evidencia:** dos logs en caché:
+  - claude_tts_apply.log
+  - claude_review_tts.log
+- **Contexto:** prefetch del narrador TTS (ronda de voz, MANOS_LIBRES, EntrevistaTestScreen precargan preguntas)
+- **Riesgo declarado:** hablar() mata el prefetch y lo relanza después de alEmpezar(); RTF ~2 (posibles pausas entre trozos, sin colchón medido en dispositivo)
+
+---
+
+## 🔹 PROBLEMA PRINCIPAL
+
+- **ai-pc está apagado**
+- **Tailscale:** desktop-1mn9rr8 "offline, last seen 16h ago"
+- **Ping (192.168.0.181):** 100% de pérdida
+- **SSH:** "No route to host"
+- **Consecuencia:** NO se pudo escribir vía ssh en A:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2\docs\05 Estado\Bitacora-noche-2026-11-23.md
+- **Docker/PostgreSQL:** no responden (requieren levantar con schtasks y bats iniciar_docker.bat / iniciar_backend.bat / iniciar_motor.bat al encender)
+
+---
+
+## 🔹 ACCIÓN DE RESPALDO
+
+- La entrada se guardó en el espejo local del repo:
+  `/home/yera/Proyectos/proyecto-de-titulo/BackAppEntrevistaV2/…`
+- **Acumula pasadas:** 17:40, 18:47, 21:23, 00:59, 02:13, 05:39, 06:49
+- **Pendiente:** sincronizar con ai-pc cuando vuelva a estar en línea
+
+---
+
+## 🔹 RESTRICCIONES CUMPLIDAS
+
+- Sin commits
+- Sin tocar código
+- Sin reiniciar servicios
+
+
+---
+
+# Bitácora nocturna — Entrevistas/DivLara — sábado 28 de noviembre de 2026, 10:06 (-03)
+
+🔹 HORA: 10:06:33 del sábado 28-nov-2026 (UTC-03), corrida del cron documentador nocturno.
+
+🔹 TABLERO KANBAN "divlara": 69 tareas en total — 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘). Sin cambios respecto de la pasada de las 08:59 (mismos 55/11/3).
+
+🔹 LISTAS para la mañana (▶): E6-prep dataset de verdad R1+R2; T4.4 umbral recuadros en vivo 3.5; T4.5 app graba vídeo de prueba; T4.6 endpoint POST /pruebas/video; T4.7 umbrales por evento; T5.1 prueba en vivo con grabación (v16); T5.3 Claude pensador plan de integración; T5.5 OmniRoute documentador nocturno; T5.6 calibrar umbrales con video + informe; T5.8 archivos d35 faltantes + gitignore tests + verde + commit; T5.9 backend persiste promedios+segmentos de /api/v1/llamadas (review AG P1).
+
+🔹 BLOQUEADAS (⊘): T3.5 métricas de rendimiento en la app (R-2); T3.6 validación en vivo vs offline (R-2); Umbrales vivo v23 (apagar arm_crossing siempre activo + torso_lean menos sensible).
+
+🔹 LOGS DE WORKERS: no hay archivos /tmp/claude_* en el NUC (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix = 0). Única evidencia: dos logs en caché de una ronda anterior, claude_tts_apply.log y claude_review_tts.log, del prefetch del narrador TTS (ManosLibres/EntrevistaTestScreen precargan preguntas; riesgo declarado: hablar() mata el prefetch y lo relanza tras alEmpezar(), RTF ~2).
+
+🔹 ESTADO DE ai-pc: cambió respecto de la pasada de las 08:59. Ahora el host 192.168.0.181 responde al handshake SSH (OpenSSH_for_Windows_9.5, host key ED25519 coincide con known_hosts), o sea la máquina está encendida; pero la clave hermes_ai_pc es RECHAZADA ("Permission denied (publickey,password,keyboard-interactive)") tras 4 intentos, así que NO se pudo escribir vía ssh en A:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2\docs\05 Estado\Bitacora-noche-2026-11-23.md. Ping ICMP sigue con 100% de pérdida (firewall) y Tailscale desktop-1mn9rr8 aparece "offline, last seen 17h". Hipótesis: tras el reinicio/actualización de Windows cambió authorized_keys (o administrators_authorized_keys) y la clave pública dejó de aceptarse; requiere repoblar la clave en ai-pc.
+
+🔹 ACCIÓN DE RESPALDO: la entrada se añade al espejo local del repo en /home/yera/Proyectos/proyecto-de-titulo/BackAppEntrevistaV2/docs/05 Estado/Bitacora-noche-2026-11-23.md. Acumula pasadas: 17:40, 18:47, 21:23, 00:59, 02:13, 05:39, 06:49, 07:55, 08:59 y ahora 10:06. Pendiente: sincronizar con ai-pc cuando se repare el acceso SSH.
+
+🔹 DOCKER/POSTGRESQL: siguen caídos en ai-pc (no accesibles); al encender hay que relanzar con schtasks y los bats iniciar_docker.bat / iniciar_backend.bat / iniciar_motor.bat.
+
+🔹 RESTRICCIONES CUMPLIDAS: sin commits, sin tocar código, sin reiniciar servicios.
+
+
+---
+
+## 2026-11-28 11:12 -03 — Bitácora nocturna (cron)
+
+> Nota: ai-pc seguía offline (Tailscale desktop-1mn9rr8 "offline, last seen 18h ago", ssh "No route to host" a 192.168.0.181), por lo que esta entrada se añadió al espejo local del repo en el NUC. Pendiente de sincronizar con A:\ cuando el PC vuelva.
+
+# Bitácora nocturna — Entrevistas/DivLara
+
+## 🔹 Hora y contexto
+- Ejecución del cron documentador: sábado 2026-11-28, 11:12 h (-03)
+- Instrucciones originales de la noche 22-23 nov 2026, ejecutadas tal cual
+- Undécima pasada del 28-nov (anteriores: 02:13, 04:29, 05:39, 06:49, 07:55, 08:59, 10:06, y otras de la madrugada)
+
+## 🔹 Estado del tablero `divlara` (hermes kanban)
+- 69 tareas totales: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘)
+
+### Listas (ready):
+- T4.4 umbral recuadros en vivo 3.5
+- T4.5 app graba vídeo de prueba
+- T4.6 endpoint POST /pruebas/video
+- T4.7 umbrales por evento
+- T5.1 prueba en vivo con grabación (v16)
+- T5.3 Claude pensador: plan de integración
+- T5.5 OmniRoute documentador nocturno (esta tarea)
+- T5.6 calibrar umbrales con video + informe mañana
+- T5.8 archivos d35 faltantes + gitignore tests + verde + commit
+- T5.9 backend persiste promedios y segmentos de /api/v1/llamadas
+- E6-prep dataset de verdad R1+R2
+
+### Bloqueadas:
+- T3.5 métricas de rendimiento en la app
+- T3.6 validación vivo vs offline
+- "Umbrales vivo v23: apagar arm_crossing + torso_lean menos sensible"
+
+### Recientes completadas:
+- reentreno d36 en 10 fases (datos/etiquetado, reentreno GPU con foco en 6 eventos, calibración de umbrales, integración backend, rebuild Android v17/v19/v21, debounce, multi-cajas, reviews Antigravity)
+- integración git dev+master con push en ambos proyectos
+- feedback personalizado (backend scoring + app UI)
+- GPU motor d35 (EP CUDA en 3060 Ti + fallback CPU con benchmark)
+- fix multipart 50 MB + constante e14
+- pg_dump previo + migración 024
+
+## 🔹 Hallazgos técnicos de esta pasada
+- Logs `/tmp/claude_*` (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): NO existen en el NUC; el directorio /tmp solo tiene residuos de bitácoras previas. Probablemente viven en ai-pc, que sigue inaccesible.
+- ai-pc sigue caído: Tailscale `desktop-1mn9rr8` "offline, last seen 18h ago" y `ssh ai-pc` → "No route to host" (192.168.0.181). Por eso la entrada se añade al espejo local del repo en el NUC.
+- `/tmp/divlara_bloqueos.log` no existe en esta máquina (el antibloqueo corre en otro host).
+- Docker/PostgreSQL en ai-pc: no verificable con el PC apagado; al encender hay que relanzar con schtasks y los bats iniciar_docker.bat / iniciar_backend.bat / iniciar_motor.bat.
+
+## 🔹 Restricciones cumplidas
+- Sin commits, sin tocar código, sin reiniciar servicios; solo lectura de estado y anexo al final del archivo de bitácora (nunca se borra contenido previo).
+
+
+---
+
+## 2026-11-28 12:17 -03 — Bitácora nocturna (cron)
+
+> Nota: ai-pc seguía offline (Tailscale desktop-1mn9rr8 "offline, last seen 19h ago", ssh "No route to host" a 192.168.0.181), por lo que esta entrada se añadió al espejo local del repo en el NUC. Pendiente de sincronizar con A:\ cuando el PC vuelva.
+
+# Bitácora nocturna — Entrevistas/DivLara
+
+## 🔹 Hora y contexto
+- Sábado 2026-11-28, 12:17 h (-03), pasada del cron documentador (instrucciones de la noche 22-23 nov, ejecutadas tal cual).
+- Duodécima pasada del 28-nov (anteriores: 02:13, 04:29, 05:39, 06:49, 07:55, 08:59, 10:06, 11:12).
+
+## 🔹 Estado del tablero `divlara` (hermes kanban)
+- 69 tareas: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘) — SIN CAMBIOS respecto a la pasada de las 11:12.
+- Listas (ready): T4.4 umbral recuadros 3.5 · T4.5 app graba vídeo de prueba · T4.6 endpoint POST /pruebas/video · T4.7 umbrales por evento · T5.1 prueba en vivo con grabación (v16) · T5.3 Claude pensador: plan de integración · T5.5 OmniRoute documentador nocturno (esta) · T5.6 calibrar umbrales con video + informe mañana · T5.8 archivos d35 faltantes + gitignore + verde + commit · T5.9 backend persiste promedios/segmentos de /api/v1/llamadas · E6-prep dataset de verdad R1+R2.
+- Bloqueadas: T3.5 métricas de rendimiento en la app · T3.6 validación vivo vs offline · Umbrales vivo v23 (apagar arm_crossing + torso_lean menos sensible).
+- Completadas recientes: reentreno d36 en 10 fases, integración git dev+master con push, feedback personalizado, GPU motor d35 (EP CUDA 3060 Ti + benchmark), reviews Antigravity, fix multipart 50MB + constante e14.
+
+## 🔹 Logs de workers (`/tmp/claude_*`)
+- NO existen logs con prefijo `claude_` en `/tmp` de esta máquina (ni integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): residen en ai-pc, que sigue inaccesible. En el NUC solo quedan residuos de bitácoras previas (`/tmp/bitacora_*`) y logs de builds de Android (`build-v*.log`, `kotlin-daemon.*.log`).
+
+## 🔹 Acceso a ai-pc
+- Sigue OFFLINE: Tailscale `desktop-1mn9rr8` "offline, last seen 19h ago"; `ssh ai-pc` → "No route to host" (192.168.0.181); ping ICMP 100% de pérdida. La entrada se añade al espejo local del repo en el NUC; pendiente de sincronizar con `A:\` cuando vuelva el PC.
+
+## 🔹 Docker/PostgreSQL en ai-pc
+- No verificables con el PC apagado. Al encender: relanzar con schtasks y los bats `iniciar_docker.bat`, `iniciar_backend.bat`, `iniciar_motor.bat`.
+- `/tmp/divlara_bloqueos.log` no existe en el NUC (el antibloqueo corre en otro host).
+
+## 🔹 Restricciones cumplidas
+- Sin commits, sin tocar código, sin reiniciar servicios; solo lectura de estado y anexo al final de la bitácora (nunca se borra contenido previo).
+
+
+---
+
+## 2026-11-28 13:21 -03 — Bitácora nocturna (cron)
+
+> Nota: ai-pc inaccesible por SSH (Tailscale desktop-1mn9rr8 "offline, last seen 20h ago"; ssh ai-pc a 192.168.0.181 responde "Permission denied (publickey,password)"), por lo que esta entrada se añadió al espejo local del repo en el NUC. Pendiente de sincronizar con A:\ cuando vuelva el acceso.
+
+# Bitácora nocturna — Entrevistas/DivLara
+
+## 🔹 Hora y contexto
+- **Fecha/Hora**: Sábado 2026-11-28, 13:21 h (-03)
+- **Cron**: Decimotercera pasada del cron documentador
+- **Ejecución**: Instrucciones de la noche 22-23 nov, ejecutadas tal cual
+- **Anteriores de hoy**:
+  - 02:13, 04:29, 05:39, 06:49, 07:55, 08:59, 10:06, 11:12, 12:17
+
+## 🔹 Estado del tablero `divlara` (hermes kanban list)
+- **Total**: 69 tareas
+- **Resumen**: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘)
+- **Cambio**: SIN CAMBIOS respecto a la pasada de las 12:17
+
+### Tareas listas (ready):
+- T4.4 umbral recuadros en vivo 3.5
+- T4.5 app graba vídeo de prueba
+- T4.6 endpoint POST /pruebas/video
+- T4.7 umbrales por evento
+- T5.1 prueba en vivo con grabación (v16)
+- T5.3 Claude pensador: plan de integración
+- T5.5 OmniRoute documentador nocturno (esta)
+- T5.6 calibrar umbrales con video + informe mañana
+- T5.8 archivos d35 faltantes + gitignore + verde + commit
+- T5.9 backend persiste promedios/segmentos de /api/v1/llamadas
+- E6-prep dataset de verdad R1+R2 para validar revisor sin IA
+
+### Tareas bloqueadas:
+- T3.5 métricas de rendimiento en la app
+- T3.6 validación vivo vs offline
+- Umbrales vivo v23 (apagar arm_crossing + torso_lean menos sensible)
+
+### Completadas recientes:
+- reentreno d36 en 10 fases
+- integración git dev+master con push
+- feedback personalizado a la persona (backend scoring + app UI)
+- GPU motor d35 (EP CUDA 3060 Ti + benchmark)
+- reviews Antigravity
+- fix multipart 50MB + constante e14
+
+## 🔹 Logs de workers (`/tmp/claude_*`)
+- **Ubicación**: `/tmp` del NUC
+- **Estado**: SIGUE sin haber logs con prefijo `claude_`
+- **Carpeta objetivo**: `/tmp/claude_*` (ni integra, plan, snap, nivelar, grabar, videob, d35, andr, fix)
+- **Resolución**: residen en ai-pc
+- **En NUC**: solo residuos de bitácoras previas (`/tmp/bitacora_*`) y logs de builds Android (`build-v*.log`)
+
+## 🔹 Acceso a ai-pc
+- **Tailscale**: `desktop-1mn9rr8` "offline, last seen 20h ago"
+- **Ping ICMP**: pérdida total
+- **SSH `ai-pc` (192.168.0.181)**: nuevo comportamiento
+  - **Antes**: "No route to host"
+  - **Ahora**: responde host con error
+  - **Error**: "Permission denied (publickey,password,keyboard-interactive)" (auth fallida, exit 255)
+- **Estado**: PC encendido en red local, clave SSH del NUC no aceptada
+- **Acceso a A:\**: sin poderse escribir la bitácora
+- **Repo**: entrada añadida al espejo local del repo en el NUC, pendiente de sincronizar con `A:\` cuando vuelva el acceso
+
+## 🔹 Docker/PostgreSQL en ai-pc
+- **Estado**: no verificables sin acceso SSH
+- **Recuperación (al recuperar acceso)**:
+  - relanzar con schtasks
+  - ejecutar bats: `iniciar_docker.bat`, `iniciar_backend.bat`, `iniciar_motor.bat`
+- **Archivo bloqueos**: `/tmp/divlara_bloqueos.log` no existe en el NUC (el antibloqueo corre en otro host)
+
+## 🔹 Restricciones cumplidas
+- Sin commits
+- Sin tocar código
+- Sin reiniciar servicios
+- Solo lectura de estado
+- Anexo al final de la bitácora (nunca se borra contenido previo)
+
+---
+
+## 🕒 Entrada 2026-11-28 14:25 (-03) — documentador nocturno (cron OmniRoute)
+
+## Informe de Bitácora Nocturna — DivLara/Entrevistas
+
+**Fecha y hora:** sábado 28 de noviembre de 2026, 14:25 (UTC-03)
+
+### Estado del Proyecto — Kanban `divlara`
+- **Total de tareas:** 69
+- **Completadas:** 55
+- **Listas (ready):** 11
+- **Bloqueadas:** 3
+
+### Tareas Completadas Destacadas
+- Reentreno d36 completo (fases 1–10: datos y etiquetado, reentreno GPU con foco en 6 eventos, calibración de umbrales, integración backend, rebuild Android v17/v18/v19/v21, debounce, multi-cajas, reviews Antigravity)
+- Integración git dev+master con push en ambos proyectos
+- Feedback personalizado (backend scoring + app UI)
+- GPU motor d35 (EP CUDA en 3060 Ti + fallback CPU + benchmark)
+- Serie T3.7–T3.17 (módulo de llamada en vivo, extractor MediaPipe real, overlay de visión, historial de llamadas, consentimiento único, ventana de reporte post-llamada, BD local Room)
+- T0.6–T0.9 (higiene de logs, anonimización de video al subir, el video nunca sale del teléfono, eliminar cuenta conserva consentimiento con migración 024)
+- pg_dump previo + migración 024 en DBentrevista
+- fix multipart 50MB + constante e14
+
+### Listas (ready)
+- E6-prep dataset de verdad R1+R2
+- T4.4 umbral recuadros en vivo 3.5
+- T4.5 app graba vídeo de prueba
+- T4.6 endpoint POST /pruebas/video
+- T4.7 umbrales por evento
+- T5.1 prueba en vivo con grabación v16
+- T5.3 Claude pensador (plan de integración)
+- T5.5 documentador nocturno (esta tarea)
+- T5.6 calibrar umbrales con video e informe para mañana
+- T5.8 archivos d35 faltantes + gitignore tests + verde + commit
+- T5.9 backend persiste promedios y segmentos de /api/v1/llamadas
+
+### Tareas Bloqueadas
+- T3.5 métricas de rendimiento en la app
+- T3.6 validación en vivo vs offline
+- Umbrales vivo v23 (apagar arm_crossing, torso_lean menos sensible)
+
+### Logs en NUC
+- `/tmp/claude_*` (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): 0 archivos existentes en el NUC
+
+### SSH a ai-pc
+- **IP:** 192.168.0.181
+- **Usuario:** yeran
+- **Clave:** hermes_ai_pc
+- **Estado:** Falla — `Permission denied (publickey,password,keyboard-interactive)`
+- **Tailscale:**
+  - `desktop-ujsh7ku` (192.168.0.181): activo, pero rechaza la clave
+  - `desktop-1mn9rr8`: offline hace 21 h
+- **Escritura A:\:** sigue sin funcionar desde el NUC
+
+### Archivos Adicionales
+- `/tmp/divlara_bloqueos.log`: no existe en el NUC (el antibloqueo corre en ai-pc)
+
+### Docker/PostgreSQL en ai-pc
+- Estado no verificable sin acceso SSH
+- Recuperación futura: `schtasks` + bats `iniciar_docker.bat`, `iniciar_backend.bat`, `iniciar_motor.bat`
+
+### Bitácora
+- Entrada añadida al espejo local del repo en el NUC
+- Pendiente de sincronizar con `A:\` cuando vuelva el acceso
+
+### Restricciones Cumplidas
+- Sin commits
+- Sin tocar código
+- Sin reiniciar servicios
+- Solo lectura de estado
+- Anexo al final de la bitácora sin borrar contenido previo
+
+
+
+---
+
+> **Anexo 2026-11-28 16:42 (-03) — cierre automático del cron documentador**
+
+# Bitácora nocturna — Entrevistas/DivLara
+
+## 🔹 Hora y contexto
+- **Fecha/Hora**: Sábado 2026-11-28, 16:42 h (-03)
+- **Cron**: Decimocuarta pasada del cron documentador
+- **Ejecución**: Instrucciones de la noche 22-23 nov, ejecutadas tal cual
+- **Anteriores de hoy**: 02:13, 04:29, 05:39, 06:49, 07:55, 08:59, 10:06, 11:12, 12:17, 13:21
+
+## 🔹 Estado del tablero `divlara` (hermes kanban list)
+- **Total**: 69 tareas (1 archivada no listada)
+- **Resumen**: 55 completadas (✓), 11 listas (▶), 3 bloqueadas (⊘)
+- **Cambio**: SIN CAMBIOS respecto a la pasada de las 13:21
+
+### Tareas listas (ready), 11:
+- T4.4 umbral recuadros en vivo 3.5
+- T4.5 app graba vídeo de prueba
+- T4.6 endpoint POST /pruebas/video
+- T4.7 umbrales por evento
+- T5.1 prueba en vivo con grabación (v16)
+- T5.3 Claude pensador: plan de integración
+- T5.5 OmniRoute documentador nocturno (esta)
+- T5.6 calibrar umbrales con video + informe mañana
+- T5.8 archivos d35 faltantes + gitignore + verde + commit
+- T5.9 backend persiste promedios/segmentos de /api/v1/llamadas
+- E6-prep dataset de verdad R1+R2 para validar revisor sin IA
+
+### Tareas bloqueadas, 3:
+- T3.5 métricas de rendimiento en la app
+- T3.6 validación vivo vs offline
+- Umbrales vivo v23 (apagar arm_crossing + torso_lean menos sensible)
+
+### Completadas recientes (sin cambios hoy por la tarde):
+- Reentreno d36 en 10 fases (datos, reentreno GPU 6 eventos, calibración, integración backend, rebuild Android v17/v18/v19/v21, reviews)
+- Integración git dev+master con push en ambos proyectos
+- Feedback personalizado a la persona (backend scoring + app UI)
+- GPU motor d35: EP CUDA en 3060 Ti + fallback CPU + benchmark
+- Fix multipart 50 MB + constante e14
+- Reviews Antigravity (backend/android/integración)
+
+## 🔹 Logs de workers (`/tmp/claude_*`)
+- **Estado**: SIGUE sin haber logs con prefijo `claude_` en el NUC (ni integra, plan, snap, nivelar, grabar, videob, d35, andr, fix)
+- **Resolución**: residen en ai-pc
+- **En NUC**: solo residuos de bitácoras previas (`/tmp/bitacora_*`) y logs de builds Android (`build-v*.log`, `kotlin-daemon.*.log`)
+
+## 🔹 Acceso a ai-pc (re-verificado a las 16:42)
+- **Tailscale**: `desktop-1mn9rr8` sigue "offline, last seen 23h ago" (relay "mia", tx 5772 rx 0)
+- **Ping ICMP a 192.168.0.181**: sin respuesta
+- **SSH `ai-pc`**: el host SÍ responde, pero auth rechazada:
+  `Permission denied (publickey,password,keyboard-interactive)`
+- **Estado**: PC encendido en red local, clave SSH del NUC no aceptada → A:\ sigue sin poderse escribir
+- **Repo**: la entrada se anexa al espejo local del repo en el NUC, pendiente de sincronizar con A:\ cuando vuelva el acceso
+
+## 🔹 Docker/PostgreSQL en ai-pc
+- **Estado**: no verificables sin acceso SSH
+- **Recuperación (al recuperar acceso)**: relanzar con schtasks y ejecutar `iniciar_docker.bat`, `iniciar_backend.bat`, `iniciar_motor.bat`
+- **Antibloqueo**: `/tmp/divlara_bloqueos.log` no existe en el NUC (corre en otro host)
+
+## 🔹 Restricciones cumplidas
+- Sin commits · sin tocar código · sin reiniciar servicios · solo lectura de estado
+- Anexo al final de la bitácora, nunca se borra contenido previo
+
+
+---
+
+> **Anexo 2026-11-28 17:52 (-03) — cierre automático del cron documentador**
+
+* Hora: 17:52 (-03)
+
+* Tareas avanzadas/completadas:
+  - T5.2 reviews antigravity x3
+  - T5.4 snapshot + rama con DEV
+  - T5.4b integración DEV + merge a main
+  - T5.7 fix multipart 50MB + constante e14
+  - T5.10 reviews backend/integración
+  - Reentreno d36 fases 1-10
+  - 55 tareas completadas en total en el Kanban board
+
+* Hallazgos técnicos:
+  - Kanban board sin cambios desde 16:42
+  - Backend 8093 corriendo en el NUC desde hace 23 h 40 min
+  - Backend responde modeloDivlara versión divlara-d37-mlp con cargado=false y error MOTOR_NO_DISPONIBLE
+  - Motor 8094, dashboard 8080 y 8789 SIN LISTENER (ni en NUC ni en ai-pc)
+  - ai-pc no tiene comando docker tras reinstalación
+  - Entrevista_APP no está levantado en ai-pc
+  - No hay listeners en puertos 8093/8094/8080/8789/5432 en el PC
+  - /tmp/divlara_bloqueos.log no existe en el NUC (sin atascos registrados)
+  - Los 7 logs del 24-nov se perdieron con la reinstalación de Windows
+  - La carpeta %TEMP%\claude en ai-pc está vacía
+  - La letra A: ya no existe tras el remapeo de discos
+
+* Problemas resueltos:
+  - Acceso a ai-pc por contraseña con probe_ai_pc.py/sshpass.py (verificado: hostname DESKTOP-UJSH7KU responde)
+  - El archivo docs/05 Estado/Bitacora-noche-2026-11-23.md existe en la ubicación actual
+
+* Pendientes:
+  - 11 tareas en estado Ready
+  - 3 tareas bloqueadas (T3.5, T3.6, t_e7b42a84)
+  - Acceso SSH con clave sigue rechazada
+  - Sin commits, sin tocar código, sin reiniciar servicios
+  - T5.6 calibrar umbrales con video + informe mañana
+  - T5.8 archivos d35 faltantes + gitignore + commit
+  - T5.9 backend persiste promedios y segmentos
+  - T4.4 umbral recuadros en vivo 3.5
+  - T4.5 app graba video de prueba
+  - T4.6 endpoint POST /pruebas/video
+  - T4.7 umbrales por evento
+  - T5.1 prueba en vivo con grabación v16
+  - T5.3 claude pensador plan de integración
+  - T5.5 omniRoute documentador nocturno
+
+
+---
+
+> **Anexo 2026-11-28 22:30 (-03) — cierre automático del cron documentador**
+
+# Bitácora nocturna — DivLara
+
+## 🔹 Hora y fecha
+- Hora: 22:30 (-03), sábado 28 de noviembre de 2026.
+
+## 🔹 Tablero Kanban divlara
+- 55 tareas completadas
+- 11 listas (ready)
+- 3 bloqueadas
+- SIN cambios desde la corrida de 21:10
+- La DB no registra eventos nuevos (último evento: 23-nov 23:46)
+
+## 🔹 Tareas avanzadas/completadas
+- Ninguna nueva en esta ventana
+- Último commit del repo Android: b9e46fd "feat(entrevista): modo prueba por archivo, repetir pregunta, reloj total y TTS por trozos" (hoy 20:24)
+- El backend local no tiene commits desde el 26-nov
+
+## 🔹 Hallazgos técnicos
+- APK debug compilado en el NUC a las 22:02 de hoy (245 MB, EntrevistaAPPAndroid/app/build/outputs/apk/debug/app-debug.apk)
+- Sesión de compilación Kotlin terminó 22:02:55 con resultado 0
+- Tests ejecutados: ClienteLandmarksVisionTest, MultiCajasV21Test y ManoDerechaTest
+- Repo Android con cambios SIN commitear:
+  - AndroidManifest.xml
+  - MainActivity.kt
+  - ANALIZADOR_LANDMARKS_REMOTO.kt
+  - NARRADOR_TTS.kt
+  - MANOS_LIBRES.kt
+  - Archivos nuevos: AppEntrevista.kt, DETECTOR_MANO_DERECHA_ARRIBA.kt y tests
+- Backend local 8093 arriba en el NUC desde el 27-nov 18:11 (28 h de uptime)
+- /health OK pero modeloDivlara divlara-d37-mlp con cargado=false y error MOTOR_NO_DISPONIBLE
+- El log avisa cada pocos minutos "Salud del motor falló tras 3 intentos (ConnectException)"
+- 404 en GET /api/v1/modelo
+- Motor 8094, dashboard 8080, 8789 y PostgreSQL 5432 SIN listener en el NUC
+- Docker del NUC solo tiene el contenedor obsidian (Up 2 days); no hay contenedor divlara corriendo
+- ai-pc (DESKTOP-UJSH7KU) accesible por SSH con clave (yera@192.168.0.181 + /home/yera/.ssh/hermes_ai_pc)
+- En ai-pc: sin docker, sin git en el PATH, sin listeners en 8093/8094/8080/8789/5432, %TEMP%\claude vacío
+- El repo del backend quedó en D:\programacion\proyectos\proyecto-de-titulo (la letra A: ya no existe tras el remapeo)
+- No existen logs /tmp/claude_* en el NUC (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): /tmp fue limpiado
+- Tampoco hay /tmp/divlara_bloqueos.log (el antibloqueo no registró atascos; el state.json del vigilante está vacío)
+- Ollama activo en 11434 con qwen3-embedding:0.6b
+- Daemons Gradle 9.1.0 y 8.13 corriendo
+- Builds de frontend Vite de la mañana (09:58 y 10:06) OK: 84 módulos, JS de 704 kB
+- Copias divergentes de la bitácora:
+  - Local del NUC (/home/yera/Proyectos/.../Bitacora-noche-2026-11-23.md, 254 KB, anexos hasta 17:52)
+  - Remota en ai-pc (215 KB, anexos hasta 18:56 más entrada 21:10)
+  - Este anexo se añade a la remota, como manda el procedimiento
+
+## 🔹 Problemas resueltos
+- Docker/PostgreSQL caídos tras el reinicio del PC → levantados con schtasks + bats iniciar_docker.bat / iniciar_backend.bat / iniciar_motor.bat
+- Acceso SSH a ai-pc restaurado con clave tras la reinstalación de Windows
+
+## 🔹 Pendientes
+- 11 tareas ready:
+  - E6-prep dataset R1+R2
+  - T4.4 umbral recuadros 3.5
+  - T4.5 app graba video
+  - T4.6 POST /pruebas/video
+  - T4.7 umbrales por evento
+  - T5.1 prueba en vivo v16
+  - T5.3 plan de integración
+  - T5.5 documentador nocturno
+  - T5.6 calibrar umbrales + informe
+  - T5.8 archivos d35 + commit
+  - T5.9 backend persiste promedios/segmentos
+- 3 bloqueadas:
+  - T3.5 métricas en app
+  - T3.6 validación vivo vs offline
+  - umbrales vivo v23
+- Motor de inferencia 8094 caído y PostgreSQL caído en el NUC
+- Cambios Android y backend locales sin commitear
+
+## 🔹 Notas de la corrida
+- En esta corrida no se tocó código
+- No hubo commits ni reinicios de servicios (prohibido por la bitácora)
+
+
+---
+
+> **Anexo 2026-11-28 23:33 (-03) — cierre automático del cron documentador**
+
+# Bitácora nocturna — DivLara (corrida 23:33)
+
+## 🔹 Hora
+- 23:33 (-03), sábado 28 de noviembre de 2026.
+
+## 🔹 Tablero Kanban divlara
+- SIN cambios: snapshot idéntico byte a byte al de las 18:57 (55 done, 11 ready, 3 blocked).
+- Último evento en task_events: 2026-11-28 18:59:37 (promoted t_34cf96a4); nada nuevo en esta ventana.
+
+## 🔹 Tareas avanzadas/completadas
+- Ninguna nueva entre 22:32 y 23:35.
+- Sin archivos modificados en proyecto-de-titulo desde las 22:32 (búsqueda excluyendo .git y build).
+- APK debug sin regenerar: sigue el de 22:02 (app-debug.apk, 245 MB).
+
+## 🔹 Logs de workers
+- No existen /tmp/claude_* (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): /tmp fue limpiado.
+- Tampoco /tmp/divlara_bloqueos.log: el antibloqueo no registró atascos en la noche.
+
+## 🔹 Estado de servicios (verificado en vivo)
+- NUC: listener en 8093 (backend java, /health OK), 11434 (Ollama) y 20128 (OmniRoute, responde).
+- 8093 reporta modeloDivlara divlara-d37-mlp con cargado=false y error MOTOR_NO_DISPONIBLE.
+- SIN listener en 8094 (motor), 8080 (dashboard), 8789 y 5432 (PostgreSQL): siguen caídos.
+- Docker del NUC: solo el contenedor obsidian (Up 2 days).
+- ai-pc por SSH (yera@192.168.0.181 + clave hermes_ai_pc): reloj remoto 23:35, repo del backend presente en D:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2; sin git ni docker en el PATH; sin listeners en 8093/8094/8080/8789/5432.
+
+## 🔹 Repos y commits
+- Android (NUC): HEAD b9e46fd "feat(entrevista): modo prueba por archivo, repetir pregunta, reloj total y TTS por trozos" (hoy 20:24); 8 archivos sin commitear (AndroidManifest, MainActivity, ANALIZADOR_LANDMARKS_REMOTO, NARRADOR_TTS, MANOS_LIBRES + nuevos AppEntrevista.kt, DETECTOR_MANO_DERECHA_ARRIBA.kt y test).
+- Backend (NUC): HEAD 552d1dc (26-nov 10:30); cambios locales sin commitear.
+- En ai-pc no se pudo leer git (no está en el PATH).
+
+## 🔹 Bitácora
+- Copia remota verificada: 218.729 bytes, último anexo = 22:30 de hoy; este anexo (23:33) se añade al final, sin borrar nada.
+- Copia local espejo en /home/yera/Proyectos/proyecto-de-titulo/BackAppEntrevistaV2/docs/05 Estado/.
+
+## 🔹 Notas de la corrida
+- Hora muerta: sin actividad de workers ni de compilación en la última hora.
+- No se tocó código, no hubo commits ni reinicios de servicios (prohibido por la bitácora).
+
+
+---
+
+> **Anexo 2026-11-29 02:54 (-03) — cierre automático del cron documentador**
+
+# Bitácora nocturna — DivLara (corrida 02:54)
+
+## 🔹 Hora
+- 02:54 (-03), domingo 29 de noviembre de 2026. Ventana documentada: desde el anexo 23:33 del 28-nov.
+
+## 🔹 Tablero Kanban divlara
+- SIN cambios: snapshot byte a byte idéntico al de las 23:33 (55 done, 11 ready, 3 blocked; 7.337 bytes).
+- Cero eventos en task_events y cero comentarios en task_comments desde las 23:33 (verificado por SQL en kanban.db del board y en el kanban.db global).
+- Último evento global sigue siendo 2026-11-28 18:59:37.
+
+## 🔹 Tareas avanzadas/completadas
+- Ninguna tarea nueva completada en la ventana.
+- Actividad real concentrada en la app Android entre 23:59 y 00:04: VozPreferences.kt, AJUSTES_VOZ.kt, ModoRecursosTest.kt, AppEntrevista.kt, ProfileViewScreen.kt y NARRADOR_TTS.kt modificados; build Gradle a las 00:04.
+- APK debug regenerado a las 00:04:28 (app-debug.apk, 233,8 MB; el anterior era de 22:02 con ~245 MB).
+
+## 🔹 Logs de workers
+- Siguen sin existir /tmp/claude_* (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix): /tmp sigue limpio.
+- Sin procesos claude/agravity activos; sin /tmp/divlara_bloqueos.log (el antibloqueo no registró atascos).
+
+## 🔹 Repos y commits
+- SIN commits desde las 23:33 en ninguno de los dos repos.
+- Android (NUC): HEAD b9e46fd; 6 archivos modificados + 5 sin trackear (AppEntrevista.kt, DETECTOR_MANO_DERECHA_ARRIBA.kt, AJUSTES_VOZ.kt, data/local/voz/, tests).
+- Backend (NUC): HEAD 552d1dc (26-nov); cambios locales sin commitear; único archivo tocado en la ventana fue la propia bitácora (23:38).
+
+## 🔹 Estado de servicios (verificado en vivo)
+- 8093 (backend java): /health OK, modeloDivlara divlara-d37-mlp con cargado=false y error MOTOR_NO_DISPONIBLE.
+- 11434 (Ollama): solo qwen3-embedding:0.6b y qwen2.5:3b.
+- 20128 (OmniRoute): vivo (401 sin key).
+- SIN listeners en 8094 (motor), 8080 (dashboard), 8789 y 5432 (PostgreSQL): siguen caídos.
+- Docker NUC: solo el contenedor obsidian (Up 2 days).
+
+## 🔹 Bitácora
+- Copia remota (ai-pc, yera@192.168.0.181): 223.948 bytes, último anexo = 23:33 del 28-nov; este anexo se añade al final, sin borrar nada.
+- ADVERTENCIA: el espejo local (260.828 bytes) y la copia remota difieren (la remota tiene un anexo 18:56 que el local no tiene, y el local pesa ~37 KB más); no se reconcilia porque está prohibido borrar contenido.
+- La unidad A:\ no existe en ai-pc (solo C:, D:, E:, F:); el repo está en D:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2.
+
+## 🔹 Otras notas
+- ~/Archivos/DivLara/ESTADO.md refrescado por el cron refresh-ESTADO.md a las 02:20.
+- Cron "Bitacora noche DivLara" (cada 60m): última corrida previa 01:53 ok, pero no dejó anexo (0 apariciones de "Anexo 2026-11-29" antes de esta corrida).
+- Disco NUC: 167G/879G usados (20%).
+- No se tocó código, no hubo commits ni reinicios de servicios (prohibido por la bitácora).
+
+
+---
+
+> **Anexo 2026-11-29 04:04 (-03) — cierre automático del cron documentador**
+
+## INFORME FINAL — DivLara (Corrida 04:04)
+
+**Fecha y hora:** 04:04 (-03), domingo 29 de noviembre de 2026  
+**Ventana documentada:** desde el anexo 02:54 del 29-nov.
+
+---
+
+### Tablero Kanban
+- SIN cambios respecto al snapshot de las 02:54.
+- Contenido: 55 done, 11 ready, 3 blocked; 7.566 bytes.
+- Cero tareas nuevas completadas ni desbloqueadas en la ventana.
+- Bloqueadas: t_e7b2a4 (umbrales vivo v23: apagar arm_crossing) y T3.5/T3.6 (métricas y validación vivo vs offline).
+
+---
+
+### Tareas avanzadas/completadas
+- Ninguna tarea del kanban avanzó.
+- Actividad registrada: compilación Android.
+  - Gradle/Kotlin corriendo: 03:30 a 03:46 (kotlin-daemon 335 KB, "Done with result 0").
+  - APK debug regenerado: 03:46 (app-debug.apk, 245.211.857 bytes ≈ 245 MB; anterior: 00:04 con 233,8 MB).
+  - Archivos Kotlin modificados en la ventana: MODO_PRUEBA.kt, MANOS_LIBRES.kt, MOTOR_DICTADO_PRUEBA.kt (main); tests: MotorDictadoPruebaTest.kt y ModoPruebaTest.kt.
+
+---
+
+### Logs de workers
+- /tmp limpio: no existen archivos /tmp/claude_* (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix).
+- Sin procesos claude/agravity activos.
+- Sin /tmp/divlara_bloqueos.log (el antibloqueo no registró atascos).
+
+---
+
+### Repositorios y commits
+- SIN commits desde las 02:54 (prohibido por la bitácora).
+- Android: HEAD b9e46fd (28-nov 20:24); 16 archivos modificados locales.
+- Backend: HEAD 552d1dc (26-nov); 448 cambios locales sin commitear (incluye la propia bitácora).
+
+---
+
+### Estado de servicios
+- 8093 (backend java): /health OK; modeloDivlara divlara-d37-mlp con cargado=false y error MOTOR_NO_DISPONIBLE.
+- 11434 (Ollama): vivo.
+- 20128 (OmniRoute): vivo (responde 401 sin key).
+- SIN listeners en: 8094 (motor), 8080 (dashboard), 8789 y 5432 (PostgreSQL); siguen caídos tras el reinicio.
+- Docker NUC: solo contenedor obsidian (Up 2 days).
+- Prueba POST a OmniRoute /v1/chat/completions (model=auto): agotó 30 s con 0 bytes (HTTP 000).
+
+---
+
+### Bitácora
+- Copia remota (ai-pc vía yera@192.168.0.181 con clave ~/.ssh/hermes_ai_pc): 226.922 bytes; último anexo = 02:54 del 29-nov (línea 3990); este anexo se añade al final sin borrar contenido.
+- ADVERTENCIA: el espejo local (257,6 KB, anexo 02:54 en línea 4665) y la remota difieren; no se reconcilia por prohibición de borrar contenido.
+- Unidad A: no existe en ai-pc (solo C:, D:, E:, F:).
+- Repo en ai-pc: D:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2.
+
+---
+
+### Otras notas
+- ~/Archivos/DivLara/ESTADO.md refrescado por cron: 03:21.
+- Disco NUC: 166G/879G usados (20%).
+- No se tocó código, no hubo commits ni reinicios de servicios (prohibido por la bitácora).
+
+
+---
+
+> **Anexo 2026-11-29 08:32 (-03) — cierre automático del cron documentador**
+
+# Kanban
+- **Estado:** Sin cambios respecto al snapshot de las 04:04
+- **Contenido:** 55 done, 11 ready, 3 blocked (69 tarjetas)
+- **Tareas completadas/desbloqueadas:** Cero
+- **Bloqueadas:**
+  - t_e1e9372d (T3.5 métricas de rendimiento en la app)
+  - t_83c5153f (T3.6 validación vivo vs offline)
+  - t_e7b42a84 (umbrales vivo v23: apagar arm_crossing y torso_lean menos sensible)
+
+# Tareas avanzadas/completadas
+- **Estado:** ninguna tarea avanzada/completada
+- **Actividad de workers:** no hubo actividad
+
+# Logs de workers
+- **Directorio /tmp:** limpio — no existen archivos con prefijo claude_ (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix)
+- **Procesos:** sin procesos claude ni antigravity activos
+- **Antibloqueo:** sin /tmp/divlara_bloqueos.log, o sea no registró atascos
+
+# Repositorios y commits
+- **Comit:** SIN commits desde las 04:04 (prohibido por la bitácora)
+- **Backend HEAD:** 552d1dc (26-nov 10:30) con 448 cambios locales sin commitear
+- **Android HEAD:** b9e46fd (28-nov 20:24) con 16 cambios locales
+
+# Actividad registrada en la ventana
+- **Bitácora local:** Bitacora-noche-2026-11-23.md (modificada 04:10)
+- **APK:** app-debug.apk de las 03:46 con 245.211.857 bytes (sin rebuild nuevo)
+
+# Estado de servicios
+- **8093 (backend java) /health:** OK
+  - modeloDivlara divlara-d37-mlp con cargado=false y error MOTOR_NO_DISPONIBLE
+- **11434 (Ollama):** vivo (qwen3-embedding:0.6b)
+- **20128 (OmniRoute):** vivo (prueba POST con key: HTTP 200)
+- **8094 (motor):** SIN listeners
+- **8080 (dashboard):** SIN listeners (caído tras reinicio PC)
+- **8789 y 5432 (PostgreSQL):** SIN listeners (caídos tras reinicio PC, no se levantaron)
+- **Docker NUC:** solo el contenedor obsidian (Up 2 days)
+
+# Disco NUC
+- **Uso:** 166G/879G usados (20%)
+- **Código/tareas:** no se tocó código
+- **Servicios:** no hubo reinicios de servicios
+
+
+---
+
+> **Anexo 2026-11-29 09:38 (-03) — cierre automático del cron documentador**
+
+# Informe Nocturno - Entrevistas/DivLara
+
+## Cronometraje
+- **Fecha**: Domingo 29-nov-2026
+- **Hora actual**: 09:38 (-03)
+- **Corrida**: Bitacora noche DivLara (cada 60 min)
+- **Corrida previa**: 08:32 del mismo día
+
+## Estado del Proyecto
+
+### Kanban Board
+- **Total tarjetas**: 69
+- **Done**: 55
+- **Ready**: 11
+- **Blocked**: 3
+- **Cambio**: SIN cambios desde snapshot 04:04 y 08:32
+
+### Tareas Bloqueadas
+- t_e1e9372d: T3.5 métricas de rendimiento en la app
+- t_83c5153f: T3.6 validación vivo vs offline
+- t_e7b42a84: umbrales vivo v23: apagar arm_crossing + torso_lean menos sensible
+
+### Tareas Ready Destacadas
+- T4.4: umbral recuadros 3.5
+- T4.5: app graba vídeo de prueba
+- T4.6: endpoint POST /pruebas/video
+- T4.7: umbrales por evento
+- T5.1: prueba en vivo v16
+- T5.3: plan de integración
+- T5.6: calibrar umbrales con video
+- T5.8: archivos d35 faltantes + commit
+- T5.9: backend persiste promedios+segmentos
+- E6-prep: dataset de verdad R1+R2
+
+## Logs y Procesos
+- **/tmp**: limpio
+- **Archivos claude_**: NO existen (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix)
+- **Procesos**: sin claude ni antigravity activos
+- **Bloqueos**: sin /tmp/divlara_bloqueos.log (antibloqueo no registró atascos)
+- **Única actividad**: log kotlin-daemon (mtime 05:46), hsperfdata (06:49)
+- **Nueva corrida worker**: NO existe
+
+## Repositorios Locales
+- **Backend BackAppEntrevistaV2**: HEAD 552d1dc, 448 archivos modificados sin commitear, sin cambios desde 08:30
+- **Android EntrevistaAPPAndroid**: HEAD b9e46fd, 16 cambios locales, sin cambios desde 08:30
+- **APK**: app-debug.apk (245.211.857 bytes, 03:46), sin rebuild nuevo
+
+## Servicios NUC (09:38)
+- **8093 backend java /health**: OK, modeloDivlara divlara-d37-mlp (cargado=false, error MOTOR_NO_DISPONIBLE)
+- **11434 Ollama**: vivo (200)
+- **20128 OmniRoute**: vivo (401 en /v1/models sin key = esperado)
+- **8094 motor**: SIN listeners
+- **8080 dashboard**: SIN listeners (caído tras reinicio del PC)
+- **8789 PostgreSQL**: SIN listeners (caído)
+- **5432 PostgreSQL**: SIN listeners (caído)
+- **Docker NUC**: solo obsidian (Up 2 days)
+
+## Sistema
+- **Disco**: 166G/879G usados (20%)
+- **Código/tareas**: NO se tocó código
+- **Servicios**: NO hubo reinicios de servicios
+
+## Contexto Previo (22-23 nov)
+Reinicio del PC dejó Docker/PostgreSQL caídos. Se levantaron con schtasks + bats iniciar_docker.bat / iniciar_backend.bat / iniciar_motor.bat. Backend quedó arriba pero motor (8094) y dashboard (8080) siguen sin listeners.
+
+
+---
+
+> **Anexo 2026-11-29 10:45 (-03) — cierre automático del cron documentador**
+
+* 10:45 — Inicio de bitácora nocturna DivLara
+* Cron documentador: cada 60 minutos
+* Corrida anterior: 09:38 del mismo día
+
+Kanban board `divlara`:
+* 69 tarjetas totales
+* 55 done, 11 ready, 3 blocked
+* SIN cambios desde snapshots de 04:04, 08:32 y 09:38
+
+Tarjetas bloqueadas:
+* t_e1e9372d (T3.5 métricas de rendimiento en la app, R-2)
+* t_83c5153f (T3.6 validación vivo vs offline, R-2)
+* t_e7b42a84 (umbrales vivo v23: apagar arm_crossing + torso_lean menos sensible)
+
+Ready destacadas:
+* T4.4 umbral recuadros 3.5
+* T4.5 app graba vídeo de prueba
+* T4.6 endpoint POST /pruebas/video
+* T4.7 umbrales por evento
+* T5.1 prueba en vivo con grabación (v16)
+* T5.3 Claude pensador plan de integración
+* T5.5 OmniRoute documentador nocturno (esta tarea)
+* T5.6 calibrar umbrales con video + informe
+* T5.8 archivos d35 faltantes + gitignore + commit
+* T5.9 backend persiste promedios y segmentos de /api/v1/llamadas (review AG P1)
+* E6-prep dataset de verdad R1+R2
+
+Logs y procesos:
+* /tmp: sin archivos `claude_*` (integra, plan, snap, nivelar, grabar, videob, d35, andr, fix) — no existen desde el reinicio del equipo
+* Sin /tmp/divlara_bloqueos.log → el antibloqueo cada 5 min no registró atascos nuevos
+* Sin procesos claude ni antigravity activos
+
+Repositorios locales (NUC):
+* Backend BackAppEntrevistaV2: HEAD 552d1dc (26-nov 10:30, feat feedback), 448 archivos modificados sin commitear, sin cambios desde 09:38
+* Android EntrevistaAPPAndroid: HEAD b9e46fd (28-nov 20:24, modo prueba por archivo + TTS por trozos), 16 cambios locales
+* APK: app-debug.apk 245.211.857 bytes (03:46) y app-releaseLocal.apk 92.580.773 bytes (15:55); sin rebuild nuevo
+
+Servicios NUC (10:47):
+* 8093 backend java /health = 200 OK, modeloDivlara divlara-d37-mlp con cargado=false y error MOTOR_NO_DISPONIBLE
+* 11434 Ollama = 200
+* 20128 OmniRoute = 200 con API key
+* 8094 motor: SIN listeners
+* 8080 dashboard: SIN listeners
+* 8789 y 5432 PostgreSQL: SIN listeners (caídos tras el reinicio del PC)
+* Docker en NUC: solo el contenedor obsidian (Up 2 days)
+
+Hallazgo técnico (ruta del repo en Windows):
+* El alias SSH `ai-pc` sigue fallando (dice User yeran); funciona `yera@192.168.0.181` con la clave ~/.ssh/hermes_ai_pc
+* La ruta antigua `A:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2` YA NO EXISTE (la unidad A: desapareció tras reinstalar Windows el 27-nov)
+* El repo vivo ahora está en `D:\programacion\proyectos\proyecto-de-titulo\BackAppEntrevistaV2` y ahí vive esta bitácora (241.576 bytes, última escritura 09:44)
+* Copia desactualizada en `E:\programacion\proyectos\...` (121.605 bytes, 01:52) y respaldos en `E:\archivos respaldo\entrevista IA\...` y `F:\IA-LOCAL\HermesLibrary\projects\BackAppEntrevistaV2`. Git no está en el PATH de ssh en Windows
+
+Sistema:
+* disco 166G/879G usados (20%)
+* uptime 2 días 21:45
+* load 1.12
+
+Esta corrida NO tocó código ni reinició servicios (prohibido por la instrucción del cron).

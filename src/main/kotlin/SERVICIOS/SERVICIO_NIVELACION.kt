@@ -181,6 +181,7 @@ class ServicioNivelacion(
     private fun evaluacionesPorSkill(detalle: List<DetalleIntento>): List<EvaluacionNivelSkill> =
         detalle.filter { it.pregunta.skillId != null }
             .groupBy { UUID.fromString(it.pregunta.skillId) }
+            .filter { (_, items) -> items.any { it.respuesta != null } }
             .map { (skillId, items) -> EvaluacionNivelSkill(skillId, promedio(items), CalculadoraNivel.nivelLogrado(puntajesPorNivel(items))) }
 
     /** Las preguntas sin responder cuentan 0. */

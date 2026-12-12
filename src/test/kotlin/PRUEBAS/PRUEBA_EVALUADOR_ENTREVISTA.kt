@@ -4,6 +4,8 @@ import INTEGRACIONES.ProveedorPreguntasIa
 import INTEGRACIONES.RespuestaProveedorIa
 import INTEGRACIONES.SolicitudProveedorIa
 import MODELOS.CategoriaHabilidad
+import MODELOS.DetalleCorporalDto
+import MODELOS.EpisodiosConductaDto
 import MODELOS.ModoEvaluacion
 import MODELOS.NivelExperiencia
 import SERVICIOS.ContextoEvaluacionEntrevista
@@ -29,7 +31,11 @@ class PruebaEvaluadorEntrevista {
     )
 
     private class ProveedorFalso(private val contenido: String) : ProveedorPreguntasIa {
-        override suspend fun generar(solicitud: SolicitudProveedorIa) = RespuestaProveedorIa(contenido, 10, 10)
+        var solicitud: SolicitudProveedorIa? = null
+        override suspend fun generar(solicitud: SolicitudProveedorIa): RespuestaProveedorIa {
+            this.solicitud = solicitud
+            return RespuestaProveedorIa(contenido, 10, 10)
+        }
     }
 
     private val respaldo = EvaluadorEntrevista { EvaluacionEntrevista(evaluaciones = emptyList(), modo = ModoEvaluacion.FREEMIUM) }
@@ -72,5 +78,29 @@ class PruebaEvaluadorEntrevista {
     @Test
     fun `respuesta sin los campos nuevos cae al respaldo sin romper`() {
         assertEquals(ModoEvaluacion.FREEMIUM, evaluar(json(null, null)).modo)
+    }
+
+    @Test
+    fun `detalle corporal del modelo de visión viaja al prompt de la IA`() {
+        val proveedor = ProveedorFalso(json("evita recorrer toda la tabla", pasos(4)))
+        val r = runBlocking {
+            EvaluadorEntrevistaIa(proveedor, "modelo-falso", respaldo).evaluar(
+                contexto.copy(
+                    detalleCorporal = DetalleCorporalDto(
+                        duracionAnalizadaSeg = 25.0,
+                        contactoVisualPromedio = 25.3,
+                        posturaPromedio = 52.6,
+                        brazosCruzados = EpisodiosConductaDto(
+                            cantidad = 1, tiempoTotalSeg = 0.5, porcentajeTiempo = 2.0, duracionMaximaSeg = 0.5
+                        )
+                    )
+                )
+            )
+        }
+        assertEquals(ModoEvaluacion.IA, r.modo)
+        val usuario = proveedor.solicitud!!.instruccionUsuario
+        kotlin.test.assertTrue("detalle_corporal" in usuario)
+        kotlin.test.assertTrue("postura_0_100" in usuario)
+        kotlin.test.assertTrue("brazos_cruzados" in usuario)
     }
 }

@@ -32,7 +32,8 @@ fun Route.controladorPruebaPractica(servicio: ServicioPruebasApp) {
         route("/api/prueba-practica") {
             post("/front") {
                 val solicitud = call.receive<SolicitudCrearPruebaPractica>()
-                val cantidad = listOfNotNull(solicitud.cantidadPR, solicitud.cantidadNV, solicitud.cantidadBL).sum().takeIf { it > 0 }
+                val cantidad = solicitud.cantidadPreguntas?.takeIf { it > 0 }
+                    ?: listOfNotNull(solicitud.cantidadPR, solicitud.cantidadNV, solicitud.cantidadBL).sum().takeIf { it > 0 }
                 val pedido = PedidoPruebaApp(nombreCargo = solicitud.metaCargo, nivel = solicitud.nivel, cantidadPreguntas = cantidad)
                 val sector = solicitud.sector?.trim().orEmpty()
                 val respuesta = when (val prueba = servicio.crear(call.usuarioIdDesdeJwt(), solicitud.tipoPrueba, pedido)) {

@@ -114,7 +114,20 @@ data class RespuestaPreguntaPublica(
     val categoria: String,
     val nivel: String,
     val enunciado: String,
-    val opciones: List<RespuestaOpcionPublica>
+    val opciones: List<RespuestaOpcionPublica>,
+    /**
+     * Feedback genérico de la pregunta (D36), para mostrar el resultado sin conexión. Es un mensaje corto que no revela la
+     * respuesta (así se pide al generarlo). null si la pregunta no tiene ninguno; las apps viejas lo ignoran.
+     */
+    val feedbackGenerico: RespuestaFeedbackGenericoPublico? = null
+)
+
+/** Los tres mensajes genéricos de una pregunta: cuando responde bien, a medias y mal. Un nivel puede faltar. */
+@Serializable
+data class RespuestaFeedbackGenericoPublico(
+    val correcto: String? = null,
+    val medio: String? = null,
+    val malo: String? = null
 )
 
 // ---------- Generación con IA (snake_case: contrato existente del panel admin) ----------

@@ -305,7 +305,8 @@ class PruebaServicioReporte {
         val reporte = generar(entrevistaFinalizada(), servicioCon(EvaluadorEntrevistaIa(proveedor, "gpt-4o-mini", sistema.evaluadorEntrevistaGratis)))
 
         assertEquals(ModoEvaluacion.IA, reporte.modo)
-        assertEquals("Resumen de la IA.", reporte.resumen)
+        // S4: la sesión del test no tuvo video, así que el resumen lleva la nota de cobertura.
+        assertEquals("Resumen de la IA. No analizamos tu postura: la sesión no tuvo video.", reporte.resumen)
         assertTrue("Comunicación clara" in reporte.fortalezas)
         assertEquals(0, BigDecimal(90).compareTo(reporte.puntajeBlando), "las blandas las puntuó la IA")
         val uso = assertNotNull(reporte.uso)
@@ -831,5 +832,22 @@ class PruebaServicioReporte {
         assertEquals(2, kotlinProgreso.historial.size)
         assertTrue(kotlinProgreso.historial[0].puntaje < kotlinProgreso.historial[1].puntaje, "mejoró de la primera a la segunda")
         assertEquals(2, kotlinProgreso.nivel.evaluaciones)
+    }
+
+    @Test
+    fun `no acumula en nivel_skill_usuario una skill sin preguntas respondidas`() = runBlocking<Unit> {
+        val sesion = sistema.entrevista.iniciar(ana, PedidoEntrevista(nombreCargo = "Android Developer", nivel = "jr"))
+        // Solo se responde una pregunta blanda (sin skillId); todas las preguntas de Kotlin quedan sin responder.
+        val blanda = sesion.preguntas.first { it.categoria == CategoriaHabilidad.BLANDA }
+        val finalizada = sistema.entrevista.responderYFinalizar(
+            ana, sesion.id, listOf(RespuestaUsuario(blanda.id, texto = "Escuché al equipo y acordamos una solución."))
+        )
+
+        generar(finalizada)
+
+        assertTrue(
+            sistema.nivelesSkill.listar(ana).none { it.skillId == kotlin },
+            "una skill sin preguntas respondidas no debe quedar en nivel_skill_usuario con puntaje 0 y 1 evaluación"
+        )
     }
 }

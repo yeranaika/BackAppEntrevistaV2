@@ -31,6 +31,7 @@ import MODELOS.ResultadoRegistroRespuestas
 import MODELOS.ResumenPrueba
 import MODELOS.SesionPractica
 import MODELOS.TipoPregunta
+import org.slf4j.LoggerFactory
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Clock
@@ -96,6 +97,7 @@ class ServicioPractica(
     private val corrector: CorrectorRespuestas,
     private val reloj: Clock = Clock.systemUTC()
 ) {
+    private val log = LoggerFactory.getLogger(ServicioPractica::class.java)
 
     suspend fun iniciar(usuarioId: UUID, pedido: PedidoPractica): SesionPractica {
         val cantidad = pedido.cantidadPreguntas ?: PREGUNTAS_PRACTICA_POR_DEFECTO
@@ -260,6 +262,10 @@ class ServicioPractica(
             val corregida = try {
                 corrector.corregir(servida, entrada.opcionElegidaId, entrada.respuestaTexto)
             } catch (e: ErrorValidacion) {
+                log.warn(
+                    "Respuesta offline de pregunta {} (skill {}) registrada con puntaje 0 por validación ({}): {}",
+                    entrada.preguntaId, skillId, e.codigo, e.message
+                )
                 RespuestaCorregida(opcionId = null, texto = entrada.respuestaTexto?.trim(), correcta = false, puntaje = 0.0)
             }
             return servida to aRespuestaPractica(servida, corregida, entrada.tiempoRespuestaMs, fecha)
