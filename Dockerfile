@@ -17,7 +17,8 @@ COPY --from=tailscale/tailscale:stable /usr/local/bin/tailscaled /usr/local/bin/
 COPY --from=tailscale/tailscale:stable /usr/local/bin/tailscale /usr/local/bin/tailscale
 WORKDIR /app
 COPY --from=build /src/build/install/ktor-sample /app/install
+# sed quita el CRLF si start.sh llegó con finales de línea de Windows (mismo motivo que con gradlew arriba).
 COPY start.sh /app/start.sh
-RUN chmod +x /app/start.sh /app/install/bin/*
+RUN sed -i 's/\r$//' /app/start.sh && chmod +x /app/start.sh /app/install/bin/*
 EXPOSE 8080
 ENTRYPOINT ["/app/start.sh"]
