@@ -105,11 +105,13 @@ fun SesionEntrevista.aResultadoPractica(): RespuestaEnviarRespuestasPractica {
     return RespuestaEnviarRespuestasPractica(
         ok = true,
         puntaje = correctas,
-        totalPreguntas = corregibles.size,
+        totalPreguntas = if (corregibles.isEmpty()) preguntas.size else corregibles.size,
         respondidas = respondidas,
         correctas = correctas,
         detalle = detalle,
         feedbackGeneral = when {
+            // Entrevista solo con abiertas: no hay alternativas que corregir, solo van al reporte.
+            corregibles.isEmpty() -> "Tus $abiertasRespondidas respuestas abiertas se están evaluando en tu reporte de feedback."
             abiertasRespondidas == 0 -> "Respondiste correctamente $correctas de ${corregibles.size} preguntas de alternativas."
             else -> "Respondiste correctamente $correctas de ${corregibles.size} preguntas de alternativas. " +
                 "Tus $abiertasRespondidas respuestas abiertas se están evaluando en tu reporte de feedback."

@@ -61,7 +61,7 @@ class ServicioPruebasApp(
         when (TipoPruebaApp.desdeCodigo(tipoPrueba) ?: throw tipoNoSoportado()) {
             // La app no retoma entrevistas: si quedó una a medias, se reemplaza.
             TipoPruebaApp.ENTREVISTA -> PruebaApp.Entrevista(
-                entrevistas.iniciar(usuarioId, PedidoEntrevista(nombreCargo = pedido.nombreCargo, nivel = pedido.nivel, cantidadPreguntas = pedido.cantidadPreguntas), reemplazarEnProgreso = true)
+                entrevistas.iniciar(usuarioId, PedidoEntrevista(nombreCargo = pedido.nombreCargo, nivel = pedido.nivel, cantidadPreguntas = pedido.cantidadPreguntas), reemplazarEnProgreso = true, soloAbiertas = true)
             )
             TipoPruebaApp.PRACTICA_TECNICA -> PruebaApp.Practica(practicas.iniciar(usuarioId, pedidoPractica(pedido, CategoriaHabilidad.TECNICA)))
             TipoPruebaApp.PRACTICA_BLANDA -> PruebaApp.Practica(practicas.iniciar(usuarioId, pedidoPractica(pedido, CategoriaHabilidad.BLANDA)))

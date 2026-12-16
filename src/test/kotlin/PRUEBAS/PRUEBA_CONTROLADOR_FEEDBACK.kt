@@ -3,6 +3,7 @@ package PRUEBAS
 import ESQUEMAS.SolicitudRegistro
 import MODELOS.CategoriaHabilidad
 import MODELOS.NivelExperiencia
+import MODELOS.TipoPregunta
 import PRUEBAS.DOBLES.SistemaPrueba
 import PRUEBAS.DOBLES.sembrarPregunta
 import io.ktor.client.request.HttpRequestBuilder
@@ -52,7 +53,8 @@ class PruebaControladorFeedback {
     private fun sistemaConBanco() = SistemaPrueba().apply {
         val (cargoId, kotlin) = crearCatalogo("Android Developer", "Kotlin")
         runBlocking { mercadoRepo.vincularSkill(cargoId, kotlin, NivelExperiencia.JUNIOR, 60, true) }
-        repeat(5) { sembrarPregunta(skillId = kotlin) }
+        // La entrevista de la API sirve solo abiertas: las técnicas del banco también son abiertas.
+        repeat(5) { sembrarPregunta(skillId = kotlin, tipo = TipoPregunta.ABIERTA_TEXTO) }
         repeat(3) { sembrarPregunta(CategoriaHabilidad.BLANDA) }
     }
 

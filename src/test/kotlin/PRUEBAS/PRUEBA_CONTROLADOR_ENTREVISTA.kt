@@ -63,7 +63,7 @@ class PruebaControladorEntrevista {
     private fun HttpResponse.objeto(): JsonObject = runBlocking { json.parseToJsonElement(bodyAsText()).jsonObject }
     private fun JsonObject.texto(campo: String) = this[campo]?.jsonPrimitive?.content
 
-    private fun sistemaConBanco() = SistemaPrueba().apply { sembrarBancoGeneral(tecnicas = 10, blandas = 6) }
+    private fun sistemaConBanco() = SistemaPrueba().apply { sembrarBancoGeneral(tecnicas = 10, blandas = 6, tecnicasAbiertas = 4) }
 
     // ---------- API por sesión ----------
 
@@ -210,35 +210,28 @@ class PruebaControladorEntrevista {
         application { sistema.montar(this) }
         val ana = tokenDe(sistema, "ana@ejemplo.com")
 
-        // Exactamente lo que envía EntrevistaTestViewModel.cargarPruebaEntrevista
+        // Exactamente lo que envía EntrevistaTestViewModel.crear (cantidadPreguntas = PREGUNTAS_POR_TEST = 4)
         val pedido = """{"usuarioId":null,"nombreUsuario":"Ana","sector":"backend","nivel":"jr","metaCargo":"Backend Developer",
-            "tipoPrueba":"ENT","tipoPruebaEtiqueta":"blended","tipo_prueba_etiqueta":"blended"}"""
+            "tipoPrueba":"ENT","tipoPruebaEtiqueta":"blended","tipo_prueba_etiqueta":"blended","cantidadPreguntas":4}"""
         val creada = enviar("POST", "/api/prueba-practica/front", pedido, ana)
         assertTrue(creada.status.value in 200..299, creada.bodyAsText())
         val prueba = jsonAndroid.decodeFromString<CrearPruebaEntrevistaResApp>(creada.bodyAsText())
-        assertEquals(8, prueba.preguntas.size)
+        assertEquals(4, prueba.preguntas.size)
         assertEquals("jr", prueba.nivel)
         assertEquals("backend", prueba.area)
         assertEquals("Backend Developer", prueba.metadata!!["metaCargo"])
 
-        val multiples = prueba.preguntas.filter { it.tipoPregunta == "opcion_multiple" }
-        val abiertas = prueba.preguntas.filter { it.tipoPregunta == "abierta" }
-        assertEquals(prueba.preguntas.size, multiples.size + abiertas.size, "la app solo dibuja opcion_multiple y abierta")
-        val config = jsonAndroid.decodeFromJsonElement<ConfigRespuestaApp>(multiples.first().configRespuesta)
-        assertEquals(3, config.opciones!!.size)
-        assertNotNull(jsonAndroid.decodeFromJsonElement<ConfigRespuestaApp>(abiertas.first().configRespuesta).max_caracteres)
-        assertTrue(abiertas.all { it.tipoBanco == "BL" } && multiples.all { it.tipoBanco == "PR" })
+        // Solo preguntas abiertas (la entrevista de vídeo hablada no sabe responder alternativas):
+        // 4 serias, 2 técnicas + 2 blandas.
+        assertTrue(prueba.preguntas.all { it.tipoPregunta == "abierta" }, "sin alternativas en la entrevista")
+        assertEquals(2, prueba.preguntas.count { it.tipoBanco == "PR" })
+        assertEquals(2, prueba.preguntas.count { it.tipoBanco == "BL" })
+        assertTrue(prueba.preguntas.none { it.configRespuesta.toString().contains("\"opciones\"") })
+        assertNotNull(jsonAndroid.decodeFromJsonElement<ConfigRespuestaApp>(prueba.preguntas.first().configRespuesta).max_caracteres)
 
-        // Responde la primera opción de cada alternativa, una abierta y deja otra en blanco (la app las envía todas).
+        // La app responde las 4 por texto (así rinde la entrevista en mano libres).
         val respuestas = prueba.preguntas.map { pregunta ->
-            when {
-                pregunta.tipoPregunta == "opcion_multiple" -> {
-                    val opciones = jsonAndroid.decodeFromJsonElement<ConfigRespuestaApp>(pregunta.configRespuesta).opciones!!
-                    RespuestaPreguntaApp(pregunta.preguntaId, opcionesSeleccionadas = listOf(opciones.first().id))
-                }
-                pregunta == abiertas.first() -> RespuestaPreguntaApp(pregunta.preguntaId, respuestaAbierta = "Situación, tarea, acción y resultado")
-                else -> RespuestaPreguntaApp(pregunta.preguntaId, opcionesSeleccionadas = null, respuestaAbierta = "")
-            }
+            RespuestaPreguntaApp(pregunta.preguntaId, respuestaAbierta = "Situación, tarea, acción y resultado")
         }
         val cuerpo = jsonAndroid.encodeToString(EnviarRespuestasApp(prueba.pruebaId, respuestas))
         val enviada = enviar("POST", "/api/prueba-practica/${prueba.pruebaId}/respuestas", cuerpo, ana)
@@ -246,13 +239,11 @@ class PruebaControladorEntrevista {
 
         val resultado = jsonAndroid.decodeFromString<EnviarRespuestasResApp>(enviada.bodyAsText())
         assertTrue(resultado.ok != false)
-        assertEquals(multiples.size, resultado.totalPreguntas)
-        assertEquals(multiples.size + 1, resultado.respondidas)
-        assertEquals(resultado.correctas, resultado.puntaje)
-        assertEquals(multiples.size, resultado.detalle!!.size)
-        assertTrue(resultado.detalle!!.all { it.claveCorrecta != null && it.seleccionadas.size == 1 })
+        assertEquals(4, resultado.totalPreguntas)
+        assertEquals(4, resultado.respondidas)
+        assertTrue(resultado.detalle!!.isEmpty(), "sin alternativas no hay detalle de corrección")
         assertNull(resultado.feedbackMode, "no se informa revisión con IA ni NLP: las abiertas van al reporte")
-        assertTrue(resultado.feedbackGeneral!!.contains("1 respuestas abiertas"))
+        assertTrue(resultado.feedbackGeneral!!.contains("4 respuestas abiertas"))
 
         // La sesión quedó finalizada y visible en la API nueva.
         assertEquals("finalizada", enviar("GET", "$base/${prueba.pruebaId}", token = ana).objeto().texto("estado"))
