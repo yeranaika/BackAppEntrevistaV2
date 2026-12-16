@@ -74,7 +74,12 @@ class ServicioEntrevista(
      *   (la app Android rinde la entrevista de una vez y no puede retomarla). La anterior se cancela solo si la
      *   nueva se crea: un 409 preguntas_insuficientes la deja como estaba.
      */
-    suspend fun iniciar(usuarioId: UUID, pedido: PedidoEntrevista, reemplazarEnProgreso: Boolean = false): SesionEntrevista {
+    /**
+     * @param soloAbiertas solo sirve preguntas abiertas: la entrevista de vídeo hablada no sabe
+     *   responder alternativas y la demo pide 4 serias (2 técnicas + 2 blandas; el mixto reparte
+     *   60/40). La app y la API de entrevistas lo piden; los demás llamados conservan la mezcla.
+     */
+    suspend fun iniciar(usuarioId: UUID, pedido: PedidoEntrevista, reemplazarEnProgreso: Boolean = false, soloAbiertas: Boolean = false): SesionEntrevista {
         val cantidad = pedido.cantidadPreguntas ?: PREGUNTAS_ENTREVISTA_POR_DEFECTO
         if (cantidad !in PREGUNTAS_ENTREVISTA_MINIMO..PREGUNTAS_ENTREVISTA_MAXIMO) {
             throw ErrorValidacion(
@@ -88,7 +93,10 @@ class ServicioEntrevista(
         val anterior = sesionAReemplazar(usuarioId, reemplazarEnProgreso)
 
         val recientes = sesiones.preguntasRecientes(usuarioId, SESIONES_SIN_REPETIR_PREGUNTAS)
-        val preguntas = selector.seleccionarMixta(ContextoSeleccion(cargo, nivel, recientes), cantidad)
+        val preguntas = selector.seleccionarMixta(
+            ContextoSeleccion(cargo, nivel, recientes, tipos = if (soloAbiertas) setOf(TipoPregunta.ABIERTA_TEXTO) else emptySet()),
+            cantidad
+        )
         if (preguntas.size < PREGUNTAS_ENTREVISTA_MINIMO) {
             throw ErrorConflicto(
                 "preguntas_insuficientes",

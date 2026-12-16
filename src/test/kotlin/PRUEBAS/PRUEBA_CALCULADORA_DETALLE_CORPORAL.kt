@@ -73,6 +73,19 @@ class PruebaCalculadoraDetalleCorporal {
     }
 
     @Test
+    fun `los episodios traen su tramo en el tiempo para la línea de tiempo del feedback`() {
+        val activo = setOf(2, 3, 4, 5, 8, 9, 10)
+        val vs = (0..10).map { ventana(it, "brazos_cruzados" to if (it in activo) 1.0 else 0.0) }
+        val brazos = calcularDetalleCorporal(vs)!!.brazosCruzados!!
+        assertEquals(2, brazos.cantidad)
+        // Racha 1: ventanas 2-5 -> 1,0 s a 2,5 s. Racha 2: ventanas 8-10 -> 4,0 s a 5,0 s.
+        assertEquals(listOf(1.0 to 2.5, 4.0 to 5.0), brazos.tramos.map { it.inicioSeg to it.finSeg })
+        // Los totales no cambian: 7 ventanas activas de 0,5 s = 3,5 s; la más larga, 4 ventanas = 2,0 s.
+        assertEquals(3.5, brazos.tiempoTotalSeg)
+        assertEquals(2.0, brazos.duracionMaximaSeg)
+    }
+
+    @Test
     fun `sin la clave brazos_cruzados queda null y sin gestos todo queda null`() {
         val d = calcularDetalleCorporal(listOf(ventana(0, "toca_cara" to 0.0, contacto = 80, postura = 60), ventana(1, contacto = 60)))!!
         assertNull(d.brazosCruzados)
@@ -218,5 +231,19 @@ class PruebaCalculadoraDetalleCorporal {
             ventanaEn(20250L, GESTO_BRAZOS_CRUZADOS to 1.0)
         )
         assertEquals(1, calcularDetalleCorporal(sinHueco)!!.brazosCruzados!!.cantidad)
+    }
+
+    @Test
+    fun `el ruido del modelo no cuenta como toque en la cara`() {
+        // Sesión real de 43 s: ruido en 0,125 y 0,25 sin ningún toque → con el umbral en 0,1
+        // el reporte decía «11 toques». Con 0,3 solo entra la señal fuerte (0,375 en adelante).
+        val sinToque = (0 until 40).map { ventana(it, "toca_cara" to 0.0) } +
+            listOf(ventana(40, "toca_cara" to 0.125), ventana(41, "toca_cara" to 0.25))
+        assertEquals(0, calcularDetalleCorporal(sinToque)!!.toquesCara!!.cantidad)
+
+        val conToque = sinToque + listOf(ventana(42, "toca_cara" to 0.5))
+        val d = calcularDetalleCorporal(conToque)!!
+        assertEquals(1, d.toquesCara!!.cantidad)
+        assertEquals(0.5, d.toquesCara!!.duracionMaximaSeg)
     }
 }

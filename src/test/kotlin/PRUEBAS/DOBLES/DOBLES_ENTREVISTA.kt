@@ -44,9 +44,12 @@ fun SistemaPrueba.sembrarPregunta(
     )
 }
 
-/** Banco mínimo para una entrevista general de nivel junior: [tecnicas] de opción múltiple + [blandas] abiertas. */
-fun SistemaPrueba.sembrarBancoGeneral(tecnicas: Int = 5, blandas: Int = 3, nivel: NivelExperiencia = NivelExperiencia.JUNIOR) {
+/** Banco mínimo para una entrevista general de nivel junior: [tecnicas] de opción múltiple,
+ *  [tecnicasAbiertas] técnicas abiertas (la entrevista de la app ya no sirve alternativas)
+ *  y [blandas] abiertas. */
+fun SistemaPrueba.sembrarBancoGeneral(tecnicas: Int = 5, blandas: Int = 3, nivel: NivelExperiencia = NivelExperiencia.JUNIOR, tecnicasAbiertas: Int = 0) {
     repeat(tecnicas) { sembrarPregunta(CategoriaHabilidad.TECNICA, nivel) }
+    repeat(tecnicasAbiertas) { sembrarPregunta(CategoriaHabilidad.TECNICA, nivel, tipo = TipoPregunta.ABIERTA_TEXTO) }
     repeat(blandas) { sembrarPregunta(CategoriaHabilidad.BLANDA, nivel) }
 }
 

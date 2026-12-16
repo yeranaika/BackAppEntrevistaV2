@@ -8,6 +8,7 @@ import MODELOS.GESTO_BRAZOS_CRUZADOS
 import MODELOS.MetricaVideo
 import MODELOS.NivelExperiencia
 import MODELOS.PasoPlanDto
+import MODELOS.TramoEpisodioDto
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlinx.serialization.json.JsonPrimitive
@@ -19,9 +20,16 @@ internal const val SEGUNDOS_POR_VENTANA = 0.5
 /** Una ventana cuenta como "activa" para una conducta con valor >= este umbral (0-1). */
 internal const val UMBRAL_VENTANA_ACTIVA = 0.5
 
-/** Umbrales por gesto: mirada y toque más sensibles (basta una ventana de 0,5 s); brazos cruzados exigen confianza alta. */
+/**
+ * Umbrales por gesto: mirada más sensible; toque y brazos exigen confianza alta.
+ *
+ * El umbral del toque es 0,3: `toca_cara` (divlara-d37-mlp) se mueve en pasos de 1/16 y el
+ * ruido del modelo vive por debajo de 0,375 (21 % de las ventanas en 0,25 o menos, 3 % en
+ * 0,375 o más). Con 0,1 el reporte marcaba toques donde no los había (sesión real: 11 toques
+ * en 43 s con valores de 0,125) y con 0,4 la conducta nunca cruzaba.
+ */
 internal const val UMBRAL_MIRADA = 0.4
-internal const val UMBRAL_TOQUE = 0.4
+internal const val UMBRAL_TOQUE = 0.3
 internal const val UMBRAL_BRAZOS_CRUZADOS = 0.7
 
 /** Rachas mínimas (ventanas seguidas): mirada y toque 0,5 s; brazos cruzados 1,5 s (brazos juntos no cuentan). */
@@ -63,24 +71,43 @@ internal fun episodios(
     if (ventanas.none { it.gesto(clave) != null }) return null
     val huecoMaximoMs = (cadenciaMs * FACTOR_HUECO_CADENCIA).toLong().coerceAtLeast(1L)
     val segundosPorMuestra = cadenciaMs / 1000.0
-    val rachas = mutableListOf<Int>()
+    // Cada racha guarda sus ventanas y su tramo en ms: el tramo es lo que alimenta la línea de tiempo
+    // del feedback (si no, solo quedaban los totales y no se veía cuándo pasó cada cosa).
+    val rachas = mutableListOf<Triple<Int, Long, Long>>()
     var actual = 0
+    var inicioActual = 0L
+    var finActual = 0L
     var anterior: Long? = null
     for (v in ventanas) {
         val activa = (v.gesto(clave) ?: 0.0) >= umbral
         val hueco = anterior != null && v.timestampMs - anterior > huecoMaximoMs
-        if ((!activa || hueco) && actual > 0) { rachas += actual; actual = 0 }
-        if (activa) actual++
+        if ((!activa || hueco) && actual > 0) {
+            rachas += Triple(actual, inicioActual, finActual)
+            actual = 0
+        }
+        if (activa) {
+            if (actual == 0) inicioActual = v.timestampMs
+            actual++
+            finActual = v.timestampMs
+        }
         anterior = v.timestampMs
     }
-    if (actual > 0) rachas += actual
-    val validas = rachas.filter { it >= rachaMinima }
-    val total = redondear(validas.sum() * segundosPorMuestra)
+    if (actual > 0) rachas += Triple(actual, inicioActual, finActual)
+    val validas = rachas.filter { it.first >= rachaMinima }
+    val total = redondear(validas.sumOf { it.first } * segundosPorMuestra)
+    // Segundos desde el inicio de las ventanas analizadas (no desde el reloj del dispositivo).
+    val baseMs = ventanas.first().timestampMs
     return EpisodiosConductaDto(
         cantidad = validas.size,
         tiempoTotalSeg = total,
-        duracionMaximaSeg = redondear((validas.maxOrNull() ?: 0) * segundosPorMuestra),
-        porcentajeTiempo = if (duracionSeg > 0) redondear((total / duracionSeg * 100).coerceAtMost(100.0)) else null
+        duracionMaximaSeg = redondear((validas.maxOfOrNull { it.first } ?: 0) * segundosPorMuestra),
+        porcentajeTiempo = if (duracionSeg > 0) redondear((total / duracionSeg * 100).coerceAtMost(100.0)) else null,
+        tramos = validas.map {
+            TramoEpisodioDto(
+                inicioSeg = redondear((it.second - baseMs) / 1000.0),
+                finSeg = redondear((it.third - baseMs) / 1000.0)
+            )
+        }
     )
 }
 

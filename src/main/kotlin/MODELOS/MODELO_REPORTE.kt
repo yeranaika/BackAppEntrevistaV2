@@ -100,7 +100,19 @@ data class EpisodiosConductaDto(
     val cantidad: Int = 0,
     val tiempoTotalSeg: Double = 0.0,
     val duracionMaximaSeg: Double = 0.0,
-    val porcentajeTiempo: Double? = null
+    val porcentajeTiempo: Double? = null,
+    /**
+     * Cada activación con su tramo, en segundos desde el inicio de las ventanas analizadas: es lo que
+     * alimenta la línea de tiempo del feedback. Vacío en informes guardados antes de existir.
+     */
+    val tramos: List<TramoEpisodioDto> = emptyList()
+)
+
+/** Un tramo de actividad: de qué segundo a qué segundo se mantuvo encendida la conducta. */
+@Serializable
+data class TramoEpisodioDto(
+    val inicioSeg: Double = 0.0,
+    val finSeg: Double = 0.0
 )
 
 /** Informe corporal detallado calculado de las ventanas de video (0-100 los promedios). */

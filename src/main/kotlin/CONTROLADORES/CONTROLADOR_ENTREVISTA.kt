@@ -45,7 +45,7 @@ fun Route.controladorEntrevista(servicio: ServicioEntrevista) {
             post {
                 val solicitud = call.receive<SolicitudIniciarEntrevista>()
                 val pedido = PedidoEntrevista(solicitud.cargoId, solicitud.cargo, solicitud.nivel, solicitud.cantidadPreguntas)
-                call.responderConMensaje(servicio.iniciar(call.usuarioIdDesdeJwt(), pedido).aRespuesta(), "Entrevista iniciada", HttpStatusCode.Created)
+                call.responderConMensaje(servicio.iniciar(call.usuarioIdDesdeJwt(), pedido, soloAbiertas = true).aRespuesta(), "Entrevista iniciada", HttpStatusCode.Created)
             }
 
             get {
